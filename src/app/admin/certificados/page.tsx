@@ -7,6 +7,8 @@ import { ASISTENCIA_MINIMA, esCertificadoDeAprobacion, evaluarAptitud, formatear
 import { uno } from "@/features/academico/consultas";
 import { EmisionCertificados, type Candidato } from "@/features/administracion/emision-certificados";
 import { obtenerResultados } from "@/features/certificacion/consultas";
+import { aDataUrl, leerFirma } from "@/features/certificacion/firmas";
+import { SeccionFirma } from "@/features/certificacion/seccion-firma";
 import { requireRol } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatearFecha, nombreCompleto } from "@/lib/formato";
@@ -16,12 +18,12 @@ export const metadata: Metadata = { title: "Certificados" };
 
 type Persona = { nombres: string; apellidos: string; correo: string };
 
-// HU-11 · HU-60 · Emisión de certificados digitales
+// HU-11 · HU-60 · Emisión de certificados digitales y firmas que llevan
 export default async function AdminCertificadosPage() {
-  await requireRol("administrador");
+  const usuario = await requireRol("administrador");
   const supabase = await createClient();
 
-  const [{ data: confirmadas }, { data: emitidos }] = await Promise.all([
+  const [{ data: confirmadas }, { data: emitidos }, firmaGerencia, firmaPropia] = await Promise.all([
     supabase
       .from("inscripciones")
       .select("id, estudiante:perfiles(nombres, apellidos, correo), curso:cursos(titulo), certificados(id)")
@@ -31,6 +33,8 @@ export default async function AdminCertificadosPage() {
       .select("id, codigo_unico, fecha_emision, estudiante_nombre, curso_titulo, nota_final, motivo_excepcion")
       .order("fecha_emision", { ascending: false })
       .limit(50),
+    leerFirma("gerencia"),
+    leerFirma({ usuarioId: usuario.id }),
   ]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -111,6 +115,20 @@ export default async function AdminCertificadosPage() {
           </div>
         )}
       </PanelTabla>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <SeccionFirma
+          destino="gerencia"
+          titulo="Firma de la Gerencia General"
+          descripcion="Aparece a la izquierda de todos los certificados, sobre «Gerencia General»."
+          actual={aDataUrl(firmaGerencia)}
+        />
+        <SeccionFirma
+          destino="propia"
+          titulo="Mi firma como instructor"
+          descripcion="Aparece a la derecha en los certificados de los cursos que dictas."
+          actual={aDataUrl(firmaPropia)}
+        />
+      </div>
     </div>
   );
 }

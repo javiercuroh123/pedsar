@@ -312,7 +312,8 @@ export function PanelTabla({
           {accion}
         </div>
       )}
-      <div className="overflow-x-auto">{children}</div>
+      {/* relative: los elementos absolutos de la tabla (p. ej. textos sr-only) quedan dentro del scroll y no ensanchan la página. */}
+      <div className="relative overflow-x-auto">{children}</div>
     </section>
   );
 }

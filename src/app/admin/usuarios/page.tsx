@@ -4,7 +4,7 @@ import { SearchIcon, UsersIcon } from "lucide-react";
 import { AvatarIniciales, EncabezadoPagina, EstadoVacio, PanelTabla, PestanasEnlace, Pildora, tabla, type ColorPildora } from "@/components/comunes";
 import { Input } from "@/components/ui/input";
 import { InterruptorUsuario, SelectorRol } from "@/features/administracion/controles-usuario";
-import { DialogoUsuario } from "@/features/administracion/dialogos";
+import { DialogoEditarUsuario, DialogoUsuario, type UsuarioEditable } from "@/features/administracion/dialogos";
 import { requireRol } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatearFecha, nombreCompleto } from "@/lib/formato";
@@ -42,24 +42,18 @@ export default async function AdminUsuariosPage({ searchParams }: PageProps<"/ad
 
   const [{ data }, { data: todos }] = await Promise.all([
     (() => {
-      let c = supabase.from("perfiles").select("id, nombres, apellidos, correo, rol, estado, fecha_registro, avatar_url, especialidad").order("fecha_registro", { ascending: false }).limit(300);
+      let c = supabase.from("perfiles").select("id, nombres, apellidos, correo, rol, estado, fecha_registro, avatar_url, especialidad, telefono, documento, biografia").order("fecha_registro", { ascending: false }).limit(300);
       if (pestana !== "todos") c = c.eq("rol", pestana);
       if (texto) c = c.or(`nombres.ilike.%${texto}%,apellidos.ilike.%${texto}%,correo.ilike.%${texto}%`);
       return c;
     })(),
     supabase.from("perfiles").select("rol"),
   ]);
-  const usuarios = (data ?? []) as {
-    id: string;
-    nombres: string;
-    apellidos: string;
-    correo: string;
-    rol: string;
+  const usuarios = (data ?? []) as (UsuarioEditable & {
     estado: boolean;
     fecha_registro: string;
     avatar_url: string | null;
-    especialidad: string | null;
-  }[];
+  })[];
   const cuenta = (r: string) => (todos ?? []).filter((u: { rol: string }) => r === "todos" || u.rol === r).length;
 
   return (
@@ -96,6 +90,9 @@ export default async function AdminUsuariosPage({ searchParams }: PageProps<"/ad
                 <th className={tabla.th}>Rol</th>
                 <th className={tabla.th}>Estado</th>
                 <th className={tabla.th}>Registro</th>
+                <th className={tabla.th}>
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -125,6 +122,9 @@ export default async function AdminUsuariosPage({ searchParams }: PageProps<"/ad
                       <InterruptorUsuario id={u.id} activo={u.estado} deshabilitado={yo} />
                     </td>
                     <td className={cn(tabla.td, "text-muted-foreground")}>{formatearFecha(u.fecha_registro)}</td>
+                    <td className={cn(tabla.td, "text-right")}>
+                      <DialogoEditarUsuario usuario={u} />
+                    </td>
                   </tr>
                 );
               })}

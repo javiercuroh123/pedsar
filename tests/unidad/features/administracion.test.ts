@@ -8,6 +8,7 @@ import {
   crearCupon,
   duplicarCurso,
   eliminarCategoria,
+  editarUsuario,
   eliminarCurso,
   emitirCertificados,
   guardarCategoria,
@@ -461,6 +462,34 @@ describe("usuarios y roles (HU-03 · HU-34)", () => {
     await alternarUsuario(formulario({ id: UUID.instructor, estado: "true" }));
     expect(entorno.servidor.de("perfiles", "update").map((c) => c.valores)).toEqual([{ rol: "instructor" }, { estado: false }, { estado: true }]);
     expect(auditadas()).toEqual(["CAMBIAR_ROL", "DESACTIVAR_USUARIO", "ACTIVAR_USUARIO"]);
+  });
+
+  it("HU-03 · edita los datos de un usuario; especialidad y biografía solo del personal", async () => {
+    conSesion("administrador");
+    const datos = { id: UUID.estudiante, nombres: " Ana ", apellidos: "Quispe", telefono: "987 654 321", documento: "45678912", especialidad: "Excel", biografia: "Bio" };
+    await expect(editarUsuario({}, formulario({ ...datos, id: "x" }))).resolves.toMatchObject({ ok: false });
+    await expect(editarUsuario({}, formulario({ ...datos, telefono: "123" }))).resolves.toEqual({ ok: false, mensaje: "El celular debe tener 9 dígitos y empezar con 9" });
+
+    responder({ "perfiles.select": { data: null } });
+    await expect(editarUsuario({}, formulario(datos))).resolves.toEqual({ ok: false, mensaje: "El usuario no existe" });
+
+    responder({ "perfiles.select": { data: { rol: "estudiante" } } });
+    await expect(editarUsuario({}, formulario(datos))).resolves.toEqual({ ok: true, mensaje: "Datos del usuario actualizados" });
+    expect(entorno.servidor.de("perfiles", "update")[0]).toMatchObject({
+      valores: { nombres: "Ana", apellidos: "Quispe", telefono: "987654321", documento: "45678912", especialidad: null, biografia: null },
+      filtros: [["eq", "id", UUID.estudiante]],
+    });
+    expect(auditadas()).toEqual(["EDITAR_USUARIO"]);
+
+    responder({ "perfiles.select": { data: { rol: "instructor" } } });
+    await editarUsuario({}, formulario({ ...datos, id: UUID.instructor, telefono: "", documento: "" }));
+    expect(entorno.servidor.de("perfiles", "update")[0].valores).toMatchObject({ telefono: null, documento: null, especialidad: "Excel", biografia: "Bio" });
+
+    responder({ "perfiles.select": { data: { rol: "instructor" } }, "perfiles.update": { error: { message: "rls" } } });
+    await expect(editarUsuario({}, formulario(datos))).resolves.toEqual({ ok: false, mensaje: "No se pudieron guardar los datos del usuario" });
+
+    conSesion("instructor");
+    await expect(editarUsuario({}, formulario(datos))).rejects.toBeInstanceOf(Redireccion);
   });
 
   it("invita usuarios con el rol elegido", async () => {

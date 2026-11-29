@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { RUTAS_PROTEGIDAS } from "@/config/navegacion";
 import { publicEnv } from "@/lib/env";
+import { opcionesSesion, sinRecordar } from "./recordar";
 
 /**
  * Refresca la sesión de Supabase en cada request y hace una comprobación
@@ -10,6 +11,7 @@ import { publicEnv } from "@/lib/env";
  */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const recordar = !sinRecordar(request.cookies.getAll()); // HU-02
 
   const supabase = createServerClient(
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
@@ -23,7 +25,7 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
+            response.cookies.set(name, value, opcionesSesion(options, recordar)),
           );
         },
       },

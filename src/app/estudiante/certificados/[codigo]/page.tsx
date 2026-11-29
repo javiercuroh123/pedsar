@@ -5,6 +5,7 @@ import { ArrowLeftIcon, DownloadIcon, Share2Icon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { listarMisInscripciones } from "@/features/academico/consultas";
 import { datosCertificado } from "@/features/certificacion/consultas";
+import { aDataUrl, firmasDelCertificado } from "@/features/certificacion/firmas";
 import { enlacesCompartirCertificado } from "@/features/certificacion/qr";
 import { VistaCertificado } from "@/features/certificacion/vista-certificado";
 import { requireRol } from "@/lib/auth";
@@ -20,6 +21,7 @@ export default async function CertificadoPage({ params }: PageProps<"/estudiante
   const inscripcion = (await listarMisInscripciones(usuario.id)).find((i) => i.certificado?.codigo_unico === codigo);
   if (!inscripcion?.certificado) notFound();
   const datos = datosCertificado(inscripcion, nombreCompleto(usuario));
+  const firmas = await firmasDelCertificado(datos.codigo_unico);
   const compartir = enlacesCompartirCertificado(
     publicEnv.NEXT_PUBLIC_SITE_URL,
     datos.codigo_unico,
@@ -48,7 +50,7 @@ export default async function CertificadoPage({ params }: PageProps<"/estudiante
         </div>
       </div>
       <div className="mx-auto max-w-4xl">
-        <VistaCertificado datos={datos} />
+        <VistaCertificado datos={datos} firmas={{ gerencia: aDataUrl(firmas.gerencia), instructor: aDataUrl(firmas.instructor) }} />
       </div>
       <p className="text-center text-xs text-muted-foreground">
         El PDF incluye un código QR que lleva a la verificación pública del certificado.

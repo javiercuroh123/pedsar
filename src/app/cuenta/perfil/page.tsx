@@ -3,6 +3,8 @@ import { DownloadIcon, ShieldAlertIcon } from "lucide-react";
 import { EncabezadoPagina, PestanasEnlace } from "@/components/comunes";
 import { buttonVariants } from "@/components/ui/button";
 import { EMPRESA } from "@/config/empresa";
+import { aDataUrl, leerFirma } from "@/features/certificacion/firmas";
+import { SeccionFirma } from "@/features/certificacion/seccion-firma";
 import { FormularioPerfil } from "@/features/usuarios/formulario-perfil";
 import { SeccionContrasena } from "@/features/usuarios/seccion-contrasena";
 import { requireUsuario } from "@/lib/auth";
@@ -23,7 +25,12 @@ export default async function CuentaPerfilPage({ searchParams }: PageProps<"/cue
   const { tab } = await searchParams;
   const activa = PESTANAS.some((p) => p.valor === tab) ? (tab as string) : "datos";
   const supabase = await createClient();
-  const { data: extra } = await supabase.from("perfiles").select("telefono, documento, fecha_nacimiento, biografia").eq("id", usuario.id).single();
+  const esStaff = usuario.rol !== "estudiante";
+  const [{ data: extra }, firma] = await Promise.all([
+    supabase.from("perfiles").select("telefono, documento, fecha_nacimiento, biografia").eq("id", usuario.id).single(),
+    // HU-11 · Firma del personal para los certificados de sus cursos.
+    esStaff && activa === "datos" ? leerFirma({ usuarioId: usuario.id }) : Promise.resolve(null),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -31,20 +38,30 @@ export default async function CuentaPerfilPage({ searchParams }: PageProps<"/cue
       <PestanasEnlace items={PESTANAS} activa={activa} />
       <div className="max-w-3xl">
         {activa === "datos" && (
-          <FormularioPerfil
-            id={usuario.id}
-            nombres={usuario.nombres}
-            apellidos={usuario.apellidos}
-            correo={usuario.correo}
-            telefono={extra?.telefono ?? null}
-            fechaNacimiento={extra?.fecha_nacimiento ?? null}
-            documento={extra?.documento ?? null}
-            especialidad={usuario.especialidad}
-            biografia={extra?.biografia ?? null}
-            avatar={usuario.avatar_url}
-            esStaff={usuario.rol !== "estudiante"}
-            etiquetaRol={ETIQUETA_ROL[usuario.rol]}
-          />
+          <div className="space-y-6">
+            <FormularioPerfil
+              id={usuario.id}
+              nombres={usuario.nombres}
+              apellidos={usuario.apellidos}
+              correo={usuario.correo}
+              telefono={extra?.telefono ?? null}
+              fechaNacimiento={extra?.fecha_nacimiento ?? null}
+              documento={extra?.documento ?? null}
+              especialidad={usuario.especialidad}
+              biografia={extra?.biografia ?? null}
+              avatar={usuario.avatar_url}
+              esStaff={esStaff}
+              etiquetaRol={ETIQUETA_ROL[usuario.rol]}
+            />
+            {esStaff && (
+              <SeccionFirma
+                destino="propia"
+                titulo="Firma para certificados"
+                descripcion="Se imprime sobre tu nombre en los certificados de los cursos que dictas."
+                actual={aDataUrl(firma)}
+              />
+            )}
+          </div>
         )}
         {activa === "seguridad" && <SeccionContrasena />}
         {activa === "privacidad" && (

@@ -18,7 +18,21 @@ export interface DatosCertificado {
  * Escala con el ancho del contenedor (unidades cqw), así sirve como miniatura y como
  * vista completa.
  */
-export function VistaCertificado({ datos }: { datos: DatosCertificado }) {
+/** Imagen de la firma sobre la línea; sin ella se reserva el mismo alto para no mover el diseño. */
+function ImagenFirma({ src }: { src?: string | null }) {
+  return (
+    <div className="flex items-end justify-center" style={{ height: "6cqw", marginBottom: ".3cqw" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {src && <img src={src} alt="" className="max-h-full max-w-[80%] object-contain" />}
+    </div>
+  );
+}
+
+/**
+ * `firmas` (HU-11) son data URLs. La verificación pública no las recibe, para no
+ * dejar las firmas a la vista de cualquiera que consulte un código.
+ */
+export function VistaCertificado({ datos, firmas }: { datos: DatosCertificado; firmas?: { gerencia?: string | null; instructor?: string | null } }) {
   const aprobacion = esCertificadoDeAprobacion(datos.nota_final);
   const qr = trazadoQr(urlVerificacion(publicEnv.NEXT_PUBLIC_SITE_URL, datos.codigo_unico));
   return (
@@ -55,6 +69,7 @@ export function VistaCertificado({ datos }: { datos: DatosCertificado }) {
         </div>
         <div className="grid w-full grid-cols-3 items-end" style={{ fontSize: "1.4cqw", gap: "4cqw" }}>
           <div>
+            <ImagenFirma src={firmas?.gerencia} />
             <div className="border-t border-zinc-400" style={{ paddingTop: "1cqw" }}>
               Gerencia General
             </div>
@@ -71,6 +86,7 @@ export function VistaCertificado({ datos }: { datos: DatosCertificado }) {
             </div>
           </div>
           <div>
+            <ImagenFirma src={datos.instructor ? firmas?.instructor : null} />
             <div className="border-t border-zinc-400" style={{ paddingTop: "1cqw" }}>
               {datos.instructor || "Coordinación académica"}
             </div>

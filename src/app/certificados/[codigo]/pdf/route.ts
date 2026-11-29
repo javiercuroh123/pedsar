@@ -1,4 +1,5 @@
 import { uno } from "@/features/academico/consultas";
+import { firmasDelCertificado } from "@/features/certificacion/firmas";
 import { generarPdfCertificado } from "@/features/certificacion/pdf-certificado";
 import { urlVerificacion } from "@/features/certificacion/qr";
 import { requireUsuario } from "@/lib/auth";
@@ -27,6 +28,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/certificados/[c
   // Certificados anteriores a los datos congelados: se completan con los datos actuales.
   const ins = uno<{ estudiante: unknown; curso: unknown }>(c.inscripcion);
   const curso = uno<{ titulo: string; duracion_horas: number }>(ins?.curso);
+  const firmas = await firmasDelCertificado(c.codigo_unico);
   const pdf = await generarPdfCertificado({
     estudiante: c.estudiante_nombre || nombreCompleto(uno(ins?.estudiante)),
     curso: c.curso_titulo || curso?.titulo || "",
@@ -36,6 +38,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/certificados/[c
     instructor: c.instructor_nombre,
     nota_final: c.nota_final === null ? null : Number(c.nota_final),
     urlVerificacion: urlVerificacion(publicEnv.NEXT_PUBLIC_SITE_URL, c.codigo_unico),
+    firmas,
   });
 
   return new Response(Buffer.from(pdf), {

@@ -93,6 +93,13 @@ export function supabaseFalso(manejadores: Record<string, Manejador> = {}) {
   }
 
   const ok = <T,>(data: T) => vi.fn(async () => ({ data, error: null }));
+  /** Un solo «bucket» compartido: las pruebas configuran sus métodos con `storage.from()`. */
+  const bucket = {
+    createSignedUrl: ok<{ signedUrl: string | null }>({ signedUrl: "https://storage.pedsar.test/firmado.pdf" }),
+    download: vi.fn(async (): Promise<{ data: Blob | null; error: { message: string } | null }> => ({ data: null, error: { message: "Object not found" } })),
+    upload: ok<{ path: string } | null>({ path: "archivo" }),
+    remove: ok<unknown[] | null>([]),
+  };
   const cliente = {
     from: (tabla: string) => consulta(tabla),
     rpc: (nombre: string, args?: unknown) => consulta(`rpc:${nombre}`, "rpc", args),
@@ -109,9 +116,8 @@ export function supabaseFalso(manejadores: Record<string, Manejador> = {}) {
       admin: { inviteUserByEmail: ok({ user: { id: "invitado" } }) },
     },
     storage: {
-      from: vi.fn(() => ({
-        createSignedUrl: ok<{ signedUrl: string | null }>({ signedUrl: "https://storage.pedsar.test/firmado.pdf" }),
-      })),
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      from: vi.fn((_bucket?: string) => bucket),
     },
   };
 

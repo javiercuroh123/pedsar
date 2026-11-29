@@ -5,7 +5,7 @@ import { CampoForm, claseControl, DialogoFormulario } from "@/components/dialogo
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PLAZO_PAGO_HORAS } from "@/config/matricula";
-import { crearCupon, guardarCategoria, invitarUsuario, observarPago } from "./acciones";
+import { crearCupon, editarUsuario, guardarCategoria, invitarUsuario, observarPago } from "./acciones";
 
 /** Validar comprobantes · devuelve el pago al estudiante con el motivo, sin cancelar la inscripción. */
 export function DialogoObservarPago({ inscripcionId, codigo }: { inscripcionId: string; codigo: string }) {
@@ -130,6 +130,67 @@ export function DialogoUsuario() {
         <CampoForm etiqueta="Biografía" htmlFor="u-bio" ayuda="Solo instructores · se muestra en el detalle de sus cursos (hasta 600 caracteres)" className="sm:col-span-2">
           <Textarea id="u-bio" name="biografia" rows={3} maxLength={600} placeholder="Formación, experiencia y lo que enseña" />
         </CampoForm>
+      </div>
+    </DialogoFormulario>
+  );
+}
+
+export interface UsuarioEditable {
+  id: string;
+  nombres: string;
+  apellidos: string;
+  correo: string;
+  rol: string;
+  telefono: string | null;
+  documento: string | null;
+  especialidad: string | null;
+  biografia: string | null;
+}
+
+/** HU-03 · Edición de los datos de un usuario por el administrador. */
+export function DialogoEditarUsuario({ usuario }: { usuario: UsuarioEditable }) {
+  const p = `eu-${usuario.id}`;
+  const esPersonal = usuario.rol !== "estudiante";
+  return (
+    <DialogoFormulario
+      disparador={
+        <>
+          <PencilIcon />
+          <span className="sr-only">Editar a {`${usuario.nombres} ${usuario.apellidos}`.trim() || usuario.correo}</span>
+        </>
+      }
+      varianteDisparador="ghost"
+      tamanoDisparador="icon-sm"
+      claseDisparador="text-muted-foreground"
+      titulo="Editar usuario"
+      descripcion={`${usuario.correo} · el correo es el acceso de la cuenta y no se cambia aquí.`}
+      accion={editarUsuario}
+    >
+      <input type="hidden" name="id" value={usuario.id} />
+      {/* La key remonta los campos cuando cambian los datos guardados (los defaultValue no se actualizan solos). */}
+      <div key={JSON.stringify(usuario)} className="grid gap-4 sm:grid-cols-2">
+        <CampoForm etiqueta="Nombres" htmlFor={`${p}-nom`}>
+          <Input id={`${p}-nom`} name="nombres" required minLength={2} maxLength={80} defaultValue={usuario.nombres} className="h-10" />
+        </CampoForm>
+        <CampoForm etiqueta="Apellidos" htmlFor={`${p}-ape`}>
+          <Input id={`${p}-ape`} name="apellidos" required minLength={2} maxLength={80} defaultValue={usuario.apellidos} className="h-10" />
+        </CampoForm>
+        <CampoForm etiqueta="Celular" htmlFor={`${p}-tel`} ayuda="9 dígitos, empieza con 9">
+          <Input id={`${p}-tel`} name="telefono" inputMode="tel" defaultValue={usuario.telefono ?? ""} className="h-10" />
+        </CampoForm>
+        <CampoForm etiqueta="DNI o CE" htmlFor={`${p}-doc`}>
+          <Input id={`${p}-doc`} name="documento" maxLength={12} defaultValue={usuario.documento ?? ""} className="h-10" />
+        </CampoForm>
+        {esPersonal && (
+          <>
+            <CampoForm etiqueta="Especialidad" htmlFor={`${p}-esp`} className="sm:col-span-2">
+              <Input id={`${p}-esp`} name="especialidad" maxLength={120} defaultValue={usuario.especialidad ?? ""} className="h-10" />
+            </CampoForm>
+            <CampoForm etiqueta="Biografía" htmlFor={`${p}-bio`} ayuda="Se muestra en el detalle de sus cursos (hasta 600 caracteres)" className="sm:col-span-2">
+              <Textarea id={`${p}-bio`} name="biografia" rows={3} maxLength={600} defaultValue={usuario.biografia ?? ""} />
+            </CampoForm>
+          </>
+        )}
       </div>
     </DialogoFormulario>
   );

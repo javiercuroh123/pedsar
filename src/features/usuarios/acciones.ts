@@ -1,12 +1,14 @@
 "use server";
 
 import { z } from "zod";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { VERSION_POLITICA_PRIVACIDAD } from "@/config/empresa";
 import { INICIO_POR_ROL } from "@/config/navegacion";
 import { publicEnv } from "@/lib/env";
 import { registrarActividad } from "@/lib/auditoria";
 import { getUsuarioActual } from "@/lib/auth";
+import { COOKIE_RECORDAR } from "@/lib/supabase/recordar";
 import { createClient } from "@/lib/supabase/server";
 import type { Rol } from "@/types/dominio";
 import {
@@ -24,12 +26,28 @@ const errores = (e: z.ZodError) => z.flattenError(e).fieldErrors as EstadoFormul
 const destinoSeguro = (next: FormDataEntryValue | null) =>
   typeof next === "string" && next.startsWith("/") && !next.startsWith("//") ? next : null;
 
+/**
+ * HU-02 · Guarda la marca de «no recordar sesión» como cookie de navegador, o la
+ * borra. Los clientes de Supabase la leen para quitar la caducidad a la sesión.
+ */
+async function marcarRecordar(recordar: boolean) {
+  (await cookies()).set(COOKIE_RECORDAR, recordar ? "" : "0", {
+    path: "/",
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    ...(recordar && { maxAge: 0 }),
+  });
+}
+
 // HU-02 · Inicio de sesión
 export async function iniciarSesion(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
   const datos = loginSchema.safeParse(Object.fromEntries(formData));
   if (!datos.success) return { errores: errores(datos.error) };
 
-  const supabase = await createClient();
+  // Sin «Recordar sesión», la sesión dura hasta que se cierre el navegador.
+  const recordar = formData.get("recordar") === "on";
+  await marcarRecordar(recordar);
+  const supabase = await createClient({ recordar });
   const { data, error } = await supabase.auth.signInWithPassword({
     email: datos.data.correo,
     password: datos.data.contrasena,
@@ -53,7 +71,8 @@ export async function iniciarConGoogle(formData: FormData) {
   if (next) retorno.searchParams.set("next", next);
   if (formData.get("acepta") === "on") retorno.searchParams.set("acepta", VERSION_POLITICA_PRIVACIDAD);
 
-  const supabase = await createClient();
+  await marcarRecordar(true); // el botón de Google no tiene la casilla: se recuerda
+  const supabase = await createClient({ recordar: true });
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: retorno.toString(), queryParams: { prompt: "select_account" } },
@@ -133,5 +152,6 @@ export async function cerrarSesion() {
   if (usuario) await registrarActividad(usuario.id, "CIERRE_SESION");
   const supabase = await createClient();
   await supabase.auth.signOut();
+  await marcarRecordar(true);
   redirect("/login");
 }

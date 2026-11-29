@@ -6,14 +6,17 @@ import { buttonVariants } from "@/components/ui/button";
 import { aprobado } from "@/config/academico";
 import { listarEvaluacionesEstudiante, listarMisInscripciones } from "@/features/academico/consultas";
 import { requireRol } from "@/lib/auth";
+import { formatearFechaHora } from "@/lib/formato";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Evaluaciones" };
 
-// HU-09 · Evaluaciones en línea
+// HU-09 · Evaluaciones en línea · HU-29 · Reintentos con historial de intentos
 export default async function EvaluacionesEstudiantePage() {
   const usuario = await requireRol("estudiante");
   const inscripciones = (await listarMisInscripciones(usuario.id)).filter((i) => i.estado === "CONFIRMADA");
   const evaluaciones = await listarEvaluacionesEstudiante(inscripciones.map((i) => ({ id: i.id, cursoId: i.curso.id, titulo: i.curso.titulo })));
+  const conIntentos = evaluaciones.filter((e) => e.intentos.length);
 
   return (
     <div className="space-y-6">
@@ -71,6 +74,49 @@ export default async function EvaluacionesEstudiantePage() {
         </PanelTabla>
       ) : (
         <EstadoVacio icono={ClipboardCheckIcon} titulo="No tienes evaluaciones" descripcion="Las evaluaciones de tus cursos confirmados aparecerán aquí." />
+      )}
+      {conIntentos.length > 0 && (
+        <PanelTabla titulo="Historial de intentos" descripcion="Cada intento rendido con su fecha y nota. Para tu promedio se conserva la nota más alta de cada evaluación.">
+          <table className={tabla.table}>
+            <thead className={tabla.thead}>
+              <tr>
+                <th className={tabla.th}>Evaluación</th>
+                <th className={tabla.th}>Intento</th>
+                <th className={tabla.th}>Fecha</th>
+                <th className={tabla.th}>Nota</th>
+                <th className={tabla.th}>Resultado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {conIntentos.flatMap((e) => {
+                // La primera vez que aparece la mejor nota se marca como la que se conserva.
+                const mejorIntento = e.intentos.find((i) => Number(i.puntaje_obtenido ?? 0) === e.mejor)?.numero_intento;
+                return e.intentos.map((i) => {
+                  const nota = Number(i.puntaje_obtenido ?? 0);
+                  const esMejor = i.numero_intento === mejorIntento;
+                  return (
+                    <tr key={`${e.id}-${i.numero_intento}`} className={tabla.tr}>
+                      <td className={tabla.td}>
+                        <p className="font-medium">{e.titulo}</p>
+                        <p className="text-xs text-muted-foreground">{e.curso.titulo}</p>
+                      </td>
+                      <td className={tabla.td}>
+                        {i.numero_intento} de {e.intentos_permitidos}
+                      </td>
+                      <td className={cn(tabla.td, "text-muted-foreground")}>{formatearFechaHora(i.fecha)}</td>
+                      <td className={cn(tabla.td, "font-mono")}>
+                        {nota}/{e.puntaje_total} {esMejor && <Pildora color="indigo">Se conserva</Pildora>}
+                      </td>
+                      <td className={tabla.td}>
+                        {aprobado(nota, e.puntaje_total) ? <Pildora color="verde">Aprobado</Pildora> : <Pildora color="rojo">Desaprobado</Pildora>}
+                      </td>
+                    </tr>
+                  );
+                });
+              })}
+            </tbody>
+          </table>
+        </PanelTabla>
       )}
     </div>
   );

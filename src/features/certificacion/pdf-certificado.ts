@@ -1,8 +1,9 @@
 import "server-only";
-import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { esCertificadoDeAprobacion, formatearNota } from "@/config/academico";
 import { EMPRESA } from "@/config/empresa";
 import { aWinAnsi, centrado, COLOR, dibujarEmblema, incrustarEmblema, partir, tamanoQueEntra } from "@/lib/pdf/comun";
+import { tipoImagen } from "./imagen";
 import { trazadoQr } from "./qr";
 
 /** Datos congelados del certificado (tabla certificados) y la URL pública de verificación. */
@@ -15,6 +16,8 @@ export interface DatosPdfCertificado {
   instructor: string | null;
   nota_final: number | null;
   urlVerificacion: string;
+  /** HU-11 · Imágenes de firma (PNG o JPG); sin ellas queda solo la línea. */
+  firmas?: { gerencia?: Uint8Array | null; instructor?: Uint8Array | null };
 }
 
 // A4 horizontal en puntos tipográficos.
@@ -34,14 +37,37 @@ function dibujarQr(pagina: PDFPage, url: string, x: number, y: number, lado: num
   pagina.drawSvgPath(d, { x, y: y + lado, scale: lado / modulos, color: COLOR.grafito });
 }
 
-/** Línea de firma con nombre y cargo. */
-function firma(pagina: PDFPage, cx: number, y: number, nombre: string, cargo: string, fuentes: { normal: PDFFont; negrita: PDFFont }) {
+/** Incrusta la imagen de una firma; null si no hay o no es PNG/JPG válido. */
+async function incrustarFirma(pdf: PDFDocument, bytes: Uint8Array | null | undefined): Promise<PDFImage | null> {
+  const tipo = bytes && tipoImagen(bytes);
+  if (!bytes || !tipo) return null;
+  try {
+    return tipo === "png" ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
+  } catch {
+    return null; // imagen dañada: el certificado sale igual, con la línea
+  }
+}
+
+/** Línea de firma con nombre y cargo, y encima la imagen de la firma si la hay. */
+function firma(
+  pagina: PDFPage,
+  cx: number,
+  y: number,
+  nombre: string,
+  cargo: string,
+  fuentes: { normal: PDFFont; negrita: PDFFont },
+  imagen: PDFImage | null = null,
+) {
+  if (imagen) {
+    const { width, height } = imagen.scaleToFit(160, 52);
+    pagina.drawImage(imagen, { x: cx - width / 2, y: y + 2, width, height });
+  }
   pagina.drawLine({ start: { x: cx - 95, y }, end: { x: cx + 95, y }, thickness: 0.8, color: COLOR.linea });
   centrado(pagina, nombre, y - 15, fuentes.negrita, tamanoQueEntra(nombre, fuentes.negrita, 10.5, 7, 200), COLOR.grafito, 0, cx);
   centrado(pagina, cargo, y - 28, fuentes.normal, 9, COLOR.suave, 0, cx);
 }
 
-/** HU-11 · Certificado digital en PDF (A4 horizontal) con código y QR de verificación pública. */
+/** HU-11 · Certificado digital en PDF (A4 horizontal) con firmas, código y QR de verificación pública. */
 export async function generarPdfCertificado(d: DatosPdfCertificado): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const aprobacion = esCertificadoDeAprobacion(d.nota_final);
@@ -91,8 +117,12 @@ export async function generarPdfCertificado(d: DatosPdfCertificado): Promise<Uin
 
   // Firmas y QR
   const fuentes = { normal, negrita };
-  firma(pagina, 190, 132, "Gerencia General", "PEDSAR E.I.R.L.", fuentes);
-  firma(pagina, ANCHO - 190, 132, d.instructor || "Coordinación académica", d.instructor ? "Instructor(a)" : "PEDSAR E.I.R.L.", fuentes);
+  const [firmaGerencia, firmaInstructor] = await Promise.all([
+    incrustarFirma(pdf, d.firmas?.gerencia),
+    incrustarFirma(pdf, d.instructor ? d.firmas?.instructor : null),
+  ]);
+  firma(pagina, 190, 132, "Gerencia General", "PEDSAR E.I.R.L.", fuentes, firmaGerencia);
+  firma(pagina, ANCHO - 190, 132, d.instructor || "Coordinación académica", d.instructor ? "Instructor(a)" : "PEDSAR E.I.R.L.", fuentes, firmaInstructor);
   dibujarQr(pagina, d.urlVerificacion, ANCHO / 2 - 37, 92, 74);
   centrado(pagina, d.codigo_unico, 76, mono, 10, COLOR.grafito);
 

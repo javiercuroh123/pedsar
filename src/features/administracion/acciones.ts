@@ -19,7 +19,7 @@ import { uno } from "@/features/academico/consultas";
 import { conciliarPago, confirmarPago, type ResultadoConciliacion } from "@/features/matricula/confirmar-pago";
 import { notificarAdministradores, notificarUsuario as notificar } from "@/features/notificaciones/enviar";
 import { getPasarela } from "@/lib/pagos";
-import type { EstadoFormulario } from "@/features/usuarios/esquemas";
+import { celularOpcional, type EstadoFormulario } from "@/features/usuarios/esquemas";
 
 /**
  * Acciones del administrador. La mayoría usan el cliente con sesión (RLS: es_admin);
@@ -578,6 +578,50 @@ export async function alternarUsuario(formData: FormData) {
   await supabase.from("perfiles").update({ estado }).eq("id", id);
   await registrarActividad(usuario.id, estado ? "ACTIVAR_USUARIO" : "DESACTIVAR_USUARIO", { usuario: id });
   revalidatePath("/admin/usuarios");
+}
+
+const edicionUsuarioSchema = z.object({
+  id: z.uuid(),
+  nombres: z.string().trim().min(2, "Escribe los nombres").max(80),
+  apellidos: z.string().trim().min(2, "Escribe los apellidos").max(80),
+  telefono: celularOpcional,
+  documento: z
+    .string()
+    .trim()
+    .regex(/^(\d{8}|[A-Z0-9]{9,12})?$/i, "DNI de 8 dígitos o CE válido")
+    .optional(),
+  especialidad: z.string().trim().max(120).optional(),
+  biografia: z.string().trim().max(600, "La biografía admite hasta 600 caracteres").optional(),
+});
+
+/**
+ * HU-03 · El administrador corrige los datos de un usuario. El correo no se edita
+ * aquí porque es el acceso de la cuenta. La especialidad y la biografía solo se
+ * guardan para el personal; el rol y el estado tienen sus propios controles.
+ */
+export async function editarUsuario(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  const usuario = await admin();
+  const d = edicionUsuarioSchema.safeParse(Object.fromEntries(formData));
+  if (!d.success) return fallo(d.error);
+  const supabase = await createClient();
+  const { data: perfil } = await supabase.from("perfiles").select("rol").eq("id", d.data.id).maybeSingle();
+  if (!perfil) return { ok: false, mensaje: "El usuario no existe" };
+  const esPersonal = perfil.rol !== "estudiante";
+  const { error } = await supabase
+    .from("perfiles")
+    .update({
+      nombres: d.data.nombres,
+      apellidos: d.data.apellidos,
+      telefono: d.data.telefono || null,
+      documento: d.data.documento || null,
+      especialidad: (esPersonal && d.data.especialidad) || null,
+      biografia: (esPersonal && d.data.biografia) || null,
+    })
+    .eq("id", d.data.id);
+  if (error) return { ok: false, mensaje: "No se pudieron guardar los datos del usuario" };
+  await registrarActividad(usuario.id, "EDITAR_USUARIO", { usuario: d.data.id });
+  revalidatePath("/admin/usuarios");
+  return { ok: true, mensaje: "Datos del usuario actualizados" };
 }
 
 const invitacionSchema = z.object({

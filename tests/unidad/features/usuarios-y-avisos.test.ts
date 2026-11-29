@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { describe, expect, it, vi } from "vitest";
+import { createClient } from "@/lib/supabase/server";
 import { enviarContacto } from "@/features/contacto/acciones";
 import { actualizarCanalNotificacion, marcarLeida, marcarTodasLeidas } from "@/features/notificaciones/acciones";
 import { contarNoLeidas, listarNotificaciones } from "@/features/notificaciones/consultas";
@@ -40,6 +42,39 @@ describe("inicio de sesión (HU-02)", () => {
     // Evita redirecciones abiertas a otros sitios.
     responder();
     await expect(iniciarSesion({}, formulario({ correo: "a@pedsar.test", contrasena: "x", next: "//sitio-malicioso.com" }))).rejects.toEqual(new Redireccion("/estudiante"));
+  });
+});
+
+describe("«Recordar sesión» (HU-02)", () => {
+  const conCookies = () => {
+    const set = vi.fn();
+    vi.mocked(cookies).mockResolvedValueOnce({ getAll: () => [], set } as never);
+    return set;
+  };
+
+  it("sin la casilla, deja la marca y abre la sesión sin caducidad", async () => {
+    const set = conCookies();
+    responder({ perfiles: { data: { rol: "estudiante" } } });
+    await expect(iniciarSesion({}, formulario({ correo: "ana@pedsar.test", contrasena: "Clave123" }))).rejects.toBeInstanceOf(Redireccion);
+    expect(set).toHaveBeenCalledWith("pedsar-recordar", "0", { path: "/", sameSite: "lax", secure: false });
+    expect(createClient).toHaveBeenLastCalledWith({ recordar: false });
+  });
+
+  it("con la casilla marcada, borra la marca y recuerda la sesión", async () => {
+    const set = conCookies();
+    responder({ perfiles: { data: { rol: "estudiante" } } });
+    await expect(iniciarSesion({}, formulario({ correo: "ana@pedsar.test", contrasena: "Clave123", recordar: "on" }))).rejects.toBeInstanceOf(Redireccion);
+    expect(set).toHaveBeenCalledWith("pedsar-recordar", "", { path: "/", sameSite: "lax", secure: false, maxAge: 0 });
+    expect(createClient).toHaveBeenLastCalledWith({ recordar: true });
+  });
+
+  it("Google y el cierre de sesión borran la marca", async () => {
+    const google = conCookies();
+    await expect(iniciarConGoogle(formulario({}))).rejects.toBeInstanceOf(Redireccion);
+    expect(google).toHaveBeenCalledWith("pedsar-recordar", "", expect.objectContaining({ maxAge: 0 }));
+    const salir = conCookies();
+    await expect(cerrarSesion()).rejects.toEqual(new Redireccion("/login"));
+    expect(salir).toHaveBeenCalledWith("pedsar-recordar", "", expect.objectContaining({ maxAge: 0 }));
   });
 });
 

@@ -48,13 +48,73 @@ describe("fábricas de clientes de Supabase", () => {
   it("el cliente del navegador y el admin usan sus claves", async () => {
     const { createClient: navegador } = await import("@/lib/supabase/client");
     expect(navegador()).toEqual({ navegador: true });
-    expect(createBrowserClient).toHaveBeenCalledWith("http://127.0.0.1:54321", "clave-publica-de-prueba");
+    expect(createBrowserClient).toHaveBeenCalledWith("http://127.0.0.1:54321", "clave-publica-de-prueba", { cookies: expect.objectContaining({ getAll: expect.any(Function) }) });
 
     const { createAdminClient } = await import("@/lib/supabase/admin");
     expect(createAdminClient()).toEqual({ admin: true });
     expect(createSupabaseClient).toHaveBeenCalledWith("http://127.0.0.1:54321", "clave-secreta-de-prueba", {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+  });
+
+  it("HU-02 · sin «Recordar sesión», el servidor escribe las cookies sin caducidad", async () => {
+    const set = vi.fn();
+    vi.mocked(cookies).mockResolvedValue({ getAll: () => [{ name: "pedsar-recordar", value: "0" }], set } as never);
+    try {
+      const { createClient } = await import("@/lib/supabase/server");
+      await createClient();
+      ssr.opciones.at(-1)!.cookies.setAll([
+        { name: "sb", value: "2", options: { path: "/", maxAge: 34560000, sameSite: "lax" } },
+        { name: "sb.1", value: "", options: { path: "/", maxAge: 0 } },
+      ] as never);
+      expect(set.mock.calls).toEqual([
+        ["sb", "2", { path: "/", sameSite: "lax" }],
+        ["sb.1", "", { path: "/", maxAge: 0 }], // borrar una cookie sigue funcionando
+      ]);
+      // El login fija la opción elegida aunque todavía no exista la marca.
+      set.mockClear();
+      await createClient({ recordar: true });
+      ssr.opciones.at(-1)!.cookies.setAll([{ name: "sb", value: "3", options: { path: "/", maxAge: 100 } }] as never);
+      expect(set).toHaveBeenCalledWith("sb", "3", { path: "/", maxAge: 100 });
+    } finally {
+      vi.mocked(cookies).mockImplementation(async () => ({ getAll: () => [], set: vi.fn() }) as never);
+    }
+  });
+
+  it("HU-02 · el navegador lee y escribe las cookies respetando «Recordar sesión»", async () => {
+    let actual = "pedsar-recordar=0; sb-a=b%20c";
+    const escritas: string[] = [];
+    vi.stubGlobal("document", {
+      get cookie() {
+        return actual;
+      },
+      set cookie(v: string) {
+        escritas.push(v);
+      },
+    });
+    try {
+      const { createClient: navegador } = await import("@/lib/supabase/client");
+      navegador();
+      const { cookies: adaptador } = vi.mocked(createBrowserClient).mock.calls.at(-1)![2] as unknown as {
+        cookies: { getAll: () => unknown; setAll: (c: unknown[]) => void };
+      };
+      expect(adaptador.getAll()).toEqual([
+        { name: "pedsar-recordar", value: "0" },
+        { name: "sb-a", value: "b c" },
+      ]);
+      adaptador.setAll([
+        { name: "sb-t", value: "x y", options: { path: "/", maxAge: 34560000, sameSite: "lax", secure: true } },
+        { name: "sb-v", value: "", options: { path: "/", maxAge: 0, sameSite: "lax" } },
+      ]);
+      expect(escritas).toEqual(["sb-t=x%20y; Path=/; SameSite=lax; Secure", "sb-v=; Path=/; Max-Age=0; SameSite=lax"]);
+
+      actual = "sb-a=b";
+      escritas.length = 0;
+      adaptador.setAll([{ name: "sb-t", value: "1", options: { maxAge: 100, domain: "pedsar.test", sameSite: true } }]);
+      expect(escritas).toEqual(["sb-t=1; Path=/; Max-Age=100; Domain=pedsar.test; SameSite=Strict"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("el cliente admin exige SUPABASE_SECRET_KEY", async () => {
@@ -82,6 +142,17 @@ describe("proxy: sesión y rutas protegidas", () => {
     const r = await pedir("/certificados/PED-2026-ABCDEFGH/pdf", null);
     expect(r.status).toBe(307);
     expect(r.headers.get("location")).toBe("https://pedsar.test/login?next=%2Fcertificados%2FPED-2026-ABCDEFGH%2Fpdf");
+  });
+
+  it("HU-02 · el proxy no recuerda la sesión si la persona lo pidió al ingresar", async () => {
+    ssr.claims = { sub: "usuario" };
+    const { proxy } = await import("@/proxy");
+    const pedido = new NextRequest("https://pedsar.test/estudiante", { headers: { cookie: "pedsar-recordar=0" } });
+    expect((await proxy(pedido)).status).toBe(200);
+    const { sinRecordar, opcionesSesion } = await import("@/lib/supabase/recordar");
+    expect(sinRecordar(pedido.cookies.getAll())).toBe(true);
+    expect(opcionesSesion({ path: "/", maxAge: 9, expires: new Date() }, false)).toEqual({ path: "/" });
+    expect(opcionesSesion({ path: "/", maxAge: 9 }, true)).toEqual({ path: "/", maxAge: 9 });
   });
 
   it("deja pasar las rutas públicas y las privadas con sesión, refrescando las cookies", async () => {
