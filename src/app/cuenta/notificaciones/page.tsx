@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BellIcon, BellOffIcon, CheckCheckIcon } from "lucide-react";
 import { BotonAccion } from "@/components/boton-accion";
-import { EncabezadoPagina, EstadoVacio, Pildora } from "@/components/comunes";
+import { EncabezadoPagina, EstadoVacio, PestanasEnlace, Pildora } from "@/components/comunes";
 import { actualizarCanalNotificacion, marcarTodasLeidas } from "@/features/notificaciones/acciones";
+import { CATEGORIAS_NOTIFICACION, categoriaNotificacion } from "@/features/notificaciones/categorias";
 import { listarNotificaciones } from "@/features/notificaciones/consultas";
 import { requireUsuario } from "@/lib/auth";
 import { formatearFechaHora } from "@/lib/formato";
@@ -18,9 +19,10 @@ const CANALES = [
   { v: "CORREO", t: "Solo por correo", d: "Envía recordatorios de sesiones y evaluaciones a tu correo." },
 ] as const;
 
-// HU-51 · HU-21 · HU-41 · HU-64 · Notificaciones y recordatorios
-export default async function CuentaNotificacionesPage() {
+// HU-51 · HU-21 · HU-41 · HU-64 · Notificaciones y recordatorios · HU-49 · Filtro por tipo
+export default async function CuentaNotificacionesPage({ searchParams }: PageProps<"/cuenta/notificaciones">) {
   const usuario = await requireUsuario();
+  const { tipo } = await searchParams;
   const supabase = await createClient();
   const [notificaciones, { data: perfil }] = await Promise.all([
     listarNotificaciones(usuario.id, 100),
@@ -28,6 +30,12 @@ export default async function CuentaNotificacionesPage() {
   ]);
   const canalActual = perfil?.canal_notificacion ?? "AMBOS";
   const noLeidas = notificaciones.filter((n) => !n.leida).length;
+  const conCategoria = notificaciones.map((n) => ({ ...n, categoria: categoriaNotificacion(n) }));
+  // Solo se ofrecen los tipos que el usuario tiene; un tipo desconocido muestra todas.
+  const presentes = CATEGORIAS_NOTIFICACION.filter((c) => conCategoria.some((n) => n.categoria === c.valor));
+  const activa = presentes.find((c) => c.valor === tipo)?.valor ?? "todas";
+  const visibles = activa === "todas" ? conCategoria : conCategoria.filter((n) => n.categoria === activa);
+  const etiquetaCategoria = (v: string) => CATEGORIAS_NOTIFICACION.find((c) => c.valor === v)?.etiqueta ?? "";
 
   return (
     <div className="space-y-6">
@@ -59,9 +67,26 @@ export default async function CuentaNotificacionesPage() {
           ))}
         </div>
       </section>
-      {notificaciones.length ? (
+      {presentes.length > 1 && (
+        <PestanasEnlace
+          activa={activa}
+          items={[
+            { valor: "todas", etiqueta: <>Todas <span className="font-mono text-xs text-muted-foreground">{conCategoria.length}</span></>, href: "/cuenta/notificaciones" },
+            ...presentes.map((c) => ({
+              valor: c.valor,
+              etiqueta: (
+                <>
+                  {c.etiqueta} <span className="font-mono text-xs text-muted-foreground">{conCategoria.filter((n) => n.categoria === c.valor).length}</span>
+                </>
+              ),
+              href: `/cuenta/notificaciones?tipo=${c.valor}`,
+            })),
+          ]}
+        />
+      )}
+      {visibles.length ? (
         <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-xs">
-          {notificaciones.map((n) => (
+          {visibles.map((n) => (
             <li key={n.id} className={cn("flex gap-4 px-5 py-4", !n.leida && "bg-brand-50/60 dark:bg-brand-500/5")}>
               <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                 <BellIcon className="size-4.5" />
@@ -76,6 +101,7 @@ export default async function CuentaNotificacionesPage() {
                 )}
                 <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                   {formatearFechaHora(n.fecha_envio)}
+                  <Pildora color="indigo">{etiquetaCategoria(n.categoria)}</Pildora>
                   <Pildora>{n.tipo === "CORREO" ? "Correo" : "In-app"}</Pildora>
                 </p>
               </div>

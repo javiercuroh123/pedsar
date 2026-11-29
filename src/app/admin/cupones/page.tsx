@@ -11,22 +11,29 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Cupones" };
 
-// HU-32 · Cupones de descuento
+// HU-32 · Cupones de descuento, para todos los cursos o para cursos específicos
 export default async function AdminCuponesPage() {
   await requireRol("administrador");
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("cupones")
-    .select("id, codigo, porcentaje_descuento, fecha_vigencia, usos_maximos, activo, pagos(count)")
-    .order("fecha_vigencia", { ascending: false });
+  const [{ data }, { data: cursos }, { data: asignaciones }] = await Promise.all([
+    supabase
+      .from("cupones")
+      .select("id, codigo, porcentaje_descuento, fecha_vigencia, usos_maximos, activo, pagos(count)")
+      .order("fecha_vigencia", { ascending: false }),
+    supabase.from("cursos").select("id, titulo").order("titulo"),
+    // Si la migración aún no se aplicó, la consulta falla y todos se muestran «para todos los cursos».
+    supabase.from("cupon_cursos").select("cupon_id, curso_id"),
+  ]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cupones = (data ?? []) as any[];
+  const tituloCurso = new Map((cursos ?? []).map((c) => [c.id, c.titulo]));
+  const cursosDe = (cuponId: number) => (asignaciones ?? []).filter((a) => a.cupon_id === cuponId).map((a) => tituloCurso.get(a.curso_id) ?? "Curso eliminado");
   const hoy = hoyISO();
 
   return (
     <div className="space-y-6">
       <EncabezadoPagina eyebrow="Comercial" titulo="Cupones de descuento" descripcion="Códigos promocionales aplicables en la inscripción en línea.">
-        <DialogoCupon />
+        <DialogoCupon cursos={cursos ?? []} />
       </EncabezadoPagina>
       {cupones.length ? (
         <PanelTabla>
@@ -35,6 +42,7 @@ export default async function AdminCuponesPage() {
               <tr>
                 <th className={tabla.th}>Código</th>
                 <th className={tabla.th}>Descuento</th>
+                <th className={tabla.th}>Aplica a</th>
                 <th className={tabla.th}>Vigente hasta</th>
                 <th className={tabla.th}>Usos</th>
                 <th className={tabla.th}>Estado</th>
@@ -51,6 +59,9 @@ export default async function AdminCuponesPage() {
                     <td className={cn(tabla.td, "font-mono font-semibold", (vencido || !c.activo) && "text-muted-foreground line-through")}>{c.codigo}</td>
                     <td className={tabla.td}>
                       <Pildora color="coral">−{Number(c.porcentaje_descuento)} %</Pildora>
+                    </td>
+                    <td className={cn(tabla.td, "max-w-64 text-xs text-muted-foreground")}>
+                      {cursosDe(c.id).length ? cursosDe(c.id).join(" · ") : "Todos los cursos"}
                     </td>
                     <td className={cn(tabla.td, "text-muted-foreground")}>{formatearFecha(c.fecha_vigencia)}</td>
                     <td className={tabla.td}>

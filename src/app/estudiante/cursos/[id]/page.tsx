@@ -19,6 +19,8 @@ import { BotonEnviar } from "@/components/boton-enviar";
 import { buttonVariants } from "@/components/ui/button";
 import { marcarCompletado } from "@/features/academico/acciones-estudiante";
 import { listarModulosConContenidos, type ContenidoAula } from "@/features/academico/consultas";
+import { srcConApi } from "@/features/academico/reproductor";
+import { ReproductorLeccion } from "@/features/academico/reproductor-leccion";
 import { listarTemasCurso } from "@/features/comunidad/consultas-foro";
 import { datosResenaPropia } from "@/features/comunidad/consultas-resenas";
 import { FormularioResena } from "@/features/comunidad/formulario-resena";
@@ -116,16 +118,27 @@ export default async function AulaPage({ params, searchParams }: PageProps<"/est
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
             <div className="relative aspect-video overflow-hidden rounded-2xl bg-zinc-950 text-white shadow-xl">
+              {/* HU-28 · Al terminar el video la lección se completa sola (subidos, YouTube y Vimeo). */}
               {embebida ? (
-                <iframe
-                  src={embebida}
-                  title={actual.titulo}
-                  className="absolute inset-0 size-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
+                <ReproductorLeccion
+                  key={actual.id}
+                  tipo="incrustado"
+                  src={srcConApi(embebida)}
+                  titulo={actual.titulo}
+                  completada={hechos.has(actual.id)}
+                  inscripcionId={inscripcion.id}
+                  contenidoId={actual.id}
                 />
               ) : actual.tipo === "VIDEO" && url ? (
-                <video src={url} controls className="absolute inset-0 size-full bg-black" />
+                <ReproductorLeccion
+                  key={actual.id}
+                  tipo="video"
+                  src={url}
+                  titulo={actual.titulo}
+                  completada={hechos.has(actual.id)}
+                  inscripcionId={inscripcion.id}
+                  contenidoId={actual.id}
+                />
               ) : actual.tipo === "PDF" && url ? (
                 <iframe src={url} title={actual.titulo} className="absolute inset-0 size-full bg-white" />
               ) : (

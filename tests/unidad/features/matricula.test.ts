@@ -21,7 +21,7 @@ describe("cupones de descuento (HU-32)", () => {
   it("cuenta solo pagos aprobados y reservas pendientes vigentes", async () => {
     conSesion("estudiante");
     responder({}, { cupones: { data: { ...CUPON_VIGENTE, usos_maximos: 10 } }, "pagos.select": [{ count: 7 }, { count: 2 }] });
-    await expect(validarCupon("PROMO20")).resolves.toMatchObject({ ok: true });
+    await expect(validarCupon("PROMO20", UUID.curso)).resolves.toMatchObject({ ok: true });
     expect(entorno.admin.de("pagos")[0].filtros).toContainEqual(["eq", "estado", "APROBADO"]);
     expect(entorno.admin.de("pagos")[1].filtros).toContainEqual(["eq", "inscripcion.estado", "PENDIENTE"]);
     expect(entorno.admin.de("pagos")[1].filtros).toContainEqual(["or", expect.stringContaining("vence_en.gt."), { referencedTable: "inscripcion" }]);
@@ -29,14 +29,14 @@ describe("cupones de descuento (HU-32)", () => {
 
   it("solo los estudiantes validan cupones", async () => {
     conSesion("instructor");
-    await expect(validarCupon("PROMO")).rejects.toBeInstanceOf(Redireccion);
+    await expect(validarCupon("PROMO", UUID.curso)).rejects.toBeInstanceOf(Redireccion);
     expect(requireRol).toHaveBeenCalledWith("estudiante");
   });
 
   it("acepta un cupón vigente (sin importar mayúsculas ni espacios)", async () => {
     conSesion("estudiante");
     responder({}, { cupones: { data: CUPON_VIGENTE } });
-    await expect(validarCupon("  promo20 ")).resolves.toEqual({ ok: true, mensaje: "Cupón aplicado: 20 % de descuento", porcentaje: 20 });
+    await expect(validarCupon("  promo20 ", UUID.curso)).resolves.toEqual({ ok: true, mensaje: "Cupón aplicado: 20 % de descuento", porcentaje: 20 });
     expect(entorno.admin.de("cupones")[0].filtros).toContainEqual(["eq", "codigo", "PROMO20"]);
   });
 
@@ -47,15 +47,29 @@ describe("cupones de descuento (HU-32)", () => {
   ])("rechaza un cupón %s", async (_, cupon) => {
     conSesion("estudiante");
     responder({}, { cupones: { data: cupon } });
-    await expect(validarCupon("PROMO20")).resolves.toEqual({ ok: false, mensaje: "Cupón no válido o vencido" });
+    await expect(validarCupon("PROMO20", UUID.curso)).resolves.toEqual({ ok: false, mensaje: "Cupón no válido o vencido" });
+  });
+
+  it("HU-32 · un cupón asignado a otros cursos no aplica; sin asignaciones vale para todos", async () => {
+    conSesion("estudiante");
+    responder({}, { cupones: { data: CUPON_VIGENTE }, cupon_cursos: { data: [{ curso_id: UUID.otra }] } });
+    await expect(validarCupon("PROMO20", UUID.curso)).resolves.toEqual({ ok: false, mensaje: "Este cupón no aplica a este curso" });
+    expect(entorno.admin.de("cupon_cursos")[0].filtros).toEqual([["eq", "cupon_id", 7]]);
+
+    responder({}, { cupones: { data: CUPON_VIGENTE }, cupon_cursos: { data: [{ curso_id: UUID.otra }, { curso_id: UUID.curso }] } });
+    await expect(validarCupon("PROMO20", UUID.curso)).resolves.toMatchObject({ ok: true, porcentaje: 20 });
+    // Si la tabla aún no existe (migración pendiente), el cupón sigue valiendo para todos.
+    responder({}, { cupones: { data: CUPON_VIGENTE }, cupon_cursos: { error: { message: "relation does not exist" } } });
+    await expect(validarCupon("PROMO20", UUID.curso)).resolves.toMatchObject({ ok: true });
+    await expect(validarCupon("PROMO20", "no-es-uuid")).resolves.toEqual({ ok: false, mensaje: "Cupón no válido o vencido" });
   });
 
   it("rechaza un cupón que agotó sus usos y pide escribir uno", async () => {
     conSesion("estudiante");
     responder({}, { cupones: { data: { ...CUPON_VIGENTE, usos_maximos: 10 } }, "pagos.select": { count: 10 } });
-    await expect(validarCupon("PROMO20")).resolves.toMatchObject({ ok: false });
+    await expect(validarCupon("PROMO20", UUID.curso)).resolves.toMatchObject({ ok: false });
     expect(entorno.admin.de("pagos")[0].filtros).toContainEqual(["eq", "cupon_id", 7]);
-    await expect(validarCupon("  ")).resolves.toEqual({ ok: false, mensaje: "Ingresa un cupón" });
+    await expect(validarCupon("  ", UUID.curso)).resolves.toEqual({ ok: false, mensaje: "Ingresa un cupón" });
   });
 });
 
@@ -86,6 +100,15 @@ describe("matrícula y pago atómicos", () => {
     await expect(inscribirse(datos({ cupon: "PROMO20" }))).rejects.toMatchObject({ destino: expect.stringContaining("error=") });
     expect(entorno.admin.de("rpc:registrar_matricula")).toHaveLength(0);
   });
+  it("HU-32 · no inscribe con un cupón asignado a otro curso", async () => {
+    conSesion("estudiante");
+    responder({ cursos: curso }, { cupones: { data: CUPON_VIGENTE }, cupon_cursos: { data: [{ curso_id: UUID.otra }] } });
+    await expect(inscribirse(datos({ cupon: "PROMO20" }))).rejects.toEqual(
+      new Redireccion(`/estudiante/cursos?error=${encodeURIComponent("El cupón no aplica a este curso. Revisa el importe antes de inscribirte.")}`),
+    );
+    expect(entorno.admin.de("rpc:registrar_matricula")).toHaveLength(0);
+  });
+
   it("transmite el descuento a validar en la BD y confirma las becas sin cobro", async () => {
     conSesion("estudiante");
     responder({ cursos: curso }, { cupones: { data: { ...CUPON_VIGENTE, porcentaje_descuento: 100 } }, "rpc:registrar_matricula": matricula });

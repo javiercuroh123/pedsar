@@ -122,29 +122,48 @@ export async function cambiarEstadoCurso(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function duplicarCurso(formData: FormData) {
+/**
+ * HU-54 · Duplica un curso para otra cohorte: la copia nace en borrador, con un
+ * identificador nuevo, sus módulos y, si se pide, sus contenidos (videos, PDF y
+ * enlaces). Los archivos no se copian en Storage: la copia apunta a los mismos,
+ * que nunca se borran al quitar un contenido.
+ */
+export async function duplicarCurso(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
   const usuario = await admin();
   const id = z.uuid().parse(formData.get("id"));
+  const conContenidos = formData.get("contenidos") === "on";
   const supabase = await createClient();
-  // Se copian solo los datos del curso: la copia nace en borrador, sin publicación programada.
   const { data: original } = await supabase
     .from("cursos")
-    .select("titulo, descripcion, imagen_url, nivel, modalidad, precio, cupo_maximo, duracion_horas, categoria_id, instructor_id, modulos(titulo, orden)")
+    .select(
+      "titulo, descripcion, imagen_url, nivel, modalidad, precio, cupo_maximo, duracion_horas, categoria_id, instructor_id, requisitos_previos, prerrequisito_curso_id, modulos(id, titulo, orden, contenidos(titulo, tipo, url_archivo, orden))",
+    )
     .eq("id", id)
     .single();
-  if (!original) return;
+  if (!original) return { ok: false, mensaje: "El curso no existe" };
   const { modulos, ...resto } = original;
   const titulo = `${original.titulo} (copia)`;
-  const { data: copia } = await supabase
+  const { data: copia, error } = await supabase
     .from("cursos")
     .insert({ ...resto, titulo, slug: await slugUnico(titulo), estado: "BORRADOR", destacado: false })
     .select("id")
     .single();
-  if (copia && modulos?.length) {
-    await supabase.from("modulos").insert(modulos.map((m) => ({ ...m, curso_id: copia.id })));
+  if (error || !copia) return { ok: false, mensaje: "No se pudo duplicar el curso" };
+
+  const ordenados = [...(modulos ?? [])].sort((a, b) => a.orden - b.orden);
+  let materiales = 0;
+  for (const m of ordenados) {
+    const { data: modulo } = await supabase.from("modulos").insert({ titulo: m.titulo, orden: m.orden, curso_id: copia.id }).select("id").single();
+    const contenidos = m.contenidos ?? [];
+    if (conContenidos && modulo && contenidos.length) {
+      await supabase.from("contenidos").insert(contenidos.map((c) => ({ ...c, modulo_id: modulo.id })));
+      materiales += contenidos.length;
+    }
   }
-  await registrarActividad(usuario.id, "DUPLICAR_CURSO", { original: id, copia: copia?.id });
+  await registrarActividad(usuario.id, "DUPLICAR_CURSO", { original: id, copia: copia.id, contenidos: conContenidos });
   revalidatePath("/admin/cursos");
+  const detalle = conContenidos ? ` con ${ordenados.length} módulos y ${materiales} contenidos` : ` con ${ordenados.length} módulos, sin contenidos`;
+  return { ok: true, mensaje: `Se creó «${titulo}» en borrador${detalle}` };
 }
 
 export async function eliminarCurso(formData: FormData): Promise<EstadoFormulario> {
@@ -445,18 +464,32 @@ const cuponSchema = z.object({
   usos: z.preprocess(vacioANull, z.coerce.number().int().positive().nullable()),
 });
 
+/** HU-32 · Sin cursos marcados el cupón vale para todos; con cursos, solo para esos. */
 export async function crearCupon(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
   const usuario = await admin();
   const d = cuponSchema.safeParse(Object.fromEntries(formData));
   if (!d.success) return fallo(d.error);
+  const cursos = z.array(z.uuid()).safeParse([...new Set(formData.getAll("cursos").map(String))]);
+  if (!cursos.success) return { ok: false, mensaje: "Curso no válido" };
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data: cupon, error } = await supabase
     .from("cupones")
-    .insert({ codigo: d.data.codigo, porcentaje_descuento: d.data.porcentaje, fecha_vigencia: d.data.vigencia, usos_maximos: d.data.usos });
-  if (error) return { ok: false, mensaje: error.code === "23505" ? "Ese código ya existe" : error.message };
-  await registrarActividad(usuario.id, "CREAR_CUPON", { codigo: d.data.codigo });
+    .insert({ codigo: d.data.codigo, porcentaje_descuento: d.data.porcentaje, fecha_vigencia: d.data.vigencia, usos_maximos: d.data.usos })
+    .select("id")
+    .single();
+  if (error || !cupon) return { ok: false, mensaje: error?.code === "23505" ? "Ese código ya existe" : (error?.message ?? "No se pudo crear el cupón") };
+  if (cursos.data.length) {
+    const { error: errorCursos } = await supabase.from("cupon_cursos").insert(cursos.data.map((curso_id) => ({ cupon_id: cupon.id, curso_id })));
+    if (errorCursos) {
+      // Sin sus cursos el cupón valdría para todos: se borra para no aplicarlo de más.
+      await supabase.from("cupones").delete().eq("id", cupon.id);
+      return { ok: false, mensaje: "No se pudieron asignar los cursos al cupón" };
+    }
+  }
+  await registrarActividad(usuario.id, "CREAR_CUPON", { codigo: d.data.codigo, cursos: cursos.data.length || "todos" });
   revalidatePath("/admin/cupones");
-  return { ok: true, mensaje: `Cupón ${d.data.codigo} creado` };
+  const alcance = cursos.data.length ? ` para ${cursos.data.length === 1 ? "1 curso" : `${cursos.data.length} cursos`}` : " para todos los cursos";
+  return { ok: true, mensaje: `Cupón ${d.data.codigo} creado${alcance}` };
 }
 
 export async function alternarCupon(formData: FormData) {

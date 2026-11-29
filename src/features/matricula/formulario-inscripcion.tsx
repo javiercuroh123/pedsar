@@ -72,7 +72,7 @@ export function FormularioInscripcion({ curso, perfil, cupoLibre, cupoMaximo, pa
 
   const aplicarCupon = () =>
     iniciar(async () => {
-      const r = await validarCupon(textoCupon);
+      const r = await validarCupon(textoCupon, curso.id);
       if (r.ok && r.porcentaje) {
         setCupon({ codigo: textoCupon.trim().toUpperCase(), porcentaje: r.porcentaje });
         toast.success(r.mensaje);

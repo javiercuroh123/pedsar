@@ -1,11 +1,11 @@
 "use client";
 
-import { PencilIcon, PlusIcon, UserPlusIcon } from "lucide-react";
+import { CopyIcon, PencilIcon, PlusIcon, UserPlusIcon } from "lucide-react";
 import { CampoForm, claseControl, DialogoFormulario } from "@/components/dialogo-formulario";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PLAZO_PAGO_HORAS } from "@/config/matricula";
-import { crearCupon, editarUsuario, guardarCategoria, invitarUsuario, observarPago } from "./acciones";
+import { crearCupon, duplicarCurso, editarUsuario, guardarCategoria, invitarUsuario, observarPago } from "./acciones";
 
 /** Validar comprobantes · devuelve el pago al estudiante con el motivo, sin cancelar la inscripción. */
 export function DialogoObservarPago({ inscripcionId, codigo }: { inscripcionId: string; codigo: string }) {
@@ -77,7 +77,7 @@ export function DialogoCategoria({
   );
 }
 
-export function DialogoCupon() {
+export function DialogoCupon({ cursos = [] }: { cursos?: { id: string; titulo: string }[] }) {
   return (
     <DialogoFormulario disparador={<><PlusIcon /> Nuevo cupón</>} titulo="Nuevo cupón" descripcion="Código promocional aplicable en la inscripción en línea." accion={crearCupon} textoEnviar="Crear cupón">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -94,6 +94,20 @@ export function DialogoCupon() {
           <Input id="cu-usos" name="usos" type="number" min={1} className="h-10" />
         </CampoForm>
       </div>
+      {/* HU-32 · Cursos a los que aplica; sin marcar ninguno, vale para todos. */}
+      <fieldset className="mt-4">
+        <legend className="text-sm font-medium">Cursos a los que aplica</legend>
+        <p className="mt-0.5 text-xs text-muted-foreground">Si no marcas ninguno, el cupón vale para todos los cursos.</p>
+        <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2">
+          {cursos.map((c) => (
+            <label key={c.id} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-muted">
+              <input type="checkbox" name="cursos" value={c.id} className="size-4" />
+              <span className="min-w-0 truncate">{c.titulo}</span>
+            </label>
+          ))}
+          {!cursos.length && <p className="px-1.5 py-1 text-sm text-muted-foreground">No hay cursos registrados.</p>}
+        </div>
+      </fieldset>
     </DialogoFormulario>
   );
 }
@@ -192,6 +206,35 @@ export function DialogoEditarUsuario({ usuario }: { usuario: UsuarioEditable }) 
           </>
         )}
       </div>
+    </DialogoFormulario>
+  );
+}
+
+/** HU-54 · Duplicar un curso, eligiendo si se copian también sus contenidos. */
+export function DialogoDuplicarCurso({ id, titulo }: { id: string; titulo: string }) {
+  return (
+    <DialogoFormulario
+      disparador={
+        <>
+          <CopyIcon />
+          <span className="sr-only">Duplicar {titulo}</span>
+        </>
+      }
+      varianteDisparador="ghost"
+      tamanoDisparador="icon-sm"
+      titulo="Duplicar curso"
+      descripcion={`Se creará «${titulo} (copia)» en borrador, con los mismos datos y módulos.`}
+      accion={duplicarCurso}
+      textoEnviar="Duplicar"
+    >
+      <input type="hidden" name="id" value={id} />
+      <label className="flex items-start gap-3 rounded-lg border p-3 text-sm">
+        <input type="checkbox" name="contenidos" defaultChecked className="mt-0.5 size-4" />
+        <span>
+          <span className="font-medium">Copiar también los contenidos</span>
+          <span className="block text-muted-foreground">Videos, PDF y enlaces de cada módulo. Sin esta opción, los módulos quedan vacíos.</span>
+        </span>
+      </label>
     </DialogoFormulario>
   );
 }

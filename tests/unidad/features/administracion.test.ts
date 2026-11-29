@@ -109,20 +109,50 @@ describe("cursos (HU-04 · HU-56 · HU-57)", () => {
     expect(auditadas()).toEqual(["PUBLICAR_CURSO", "DESPUBLICAR_CURSO", "ELIMINAR_CURSO"]);
   });
 
-  it("duplica el curso y sus módulos como borrador", async () => {
+  it("HU-54 · duplica el curso como borrador, con sus módulos y, si se pide, sus contenidos", async () => {
     conSesion("administrador");
-    const original = { titulo: "Excel", precio: 180, cupo_maximo: 30, modulos: [{ titulo: "Fórmulas", orden: 1 }, { titulo: "Tablas", orden: 2 }] };
-    responder({ "cursos.select": [{ data: original }, { data: null }], "cursos.insert": { data: { id: UUID.otra } } });
-    await duplicarCurso(formulario({ id: UUID.curso }));
+    const original = {
+      titulo: "Excel",
+      precio: 180,
+      cupo_maximo: 30,
+      modulos: [
+        { id: 2, titulo: "Tablas", orden: 2, contenidos: [] },
+        { id: 1, titulo: "Fórmulas", orden: 1, contenidos: [{ titulo: "Clase 1", tipo: "VIDEO", url_archivo: "curso/clase1.mp4", orden: 1 }, { titulo: "Guía", tipo: "PDF", url_archivo: "curso/guia.pdf", orden: 2 }] },
+      ],
+    };
+    const conModulos = () => ({
+      "cursos.select": [{ data: original }, { data: null }],
+      "cursos.insert": { data: { id: UUID.otra } },
+      "modulos.insert": [{ data: { id: 11 } }, { data: { id: 12 } }],
+    });
+
+    responder(conModulos());
+    await expect(duplicarCurso({}, formulario({ id: UUID.curso, contenidos: "on" }))).resolves.toEqual({
+      ok: true,
+      mensaje: "Se creó «Excel (copia)» en borrador con 2 módulos y 2 contenidos",
+    });
     expect(entorno.servidor.de("cursos", "insert")[0].valores).toEqual({ titulo: "Excel (copia)", precio: 180, cupo_maximo: 30, slug: "excel-copia", estado: "BORRADOR", destacado: false });
-    expect(entorno.servidor.de("modulos", "insert")[0].valores).toEqual([
+    // Los módulos se copian en su orden, sin el id original.
+    expect(entorno.servidor.de("modulos", "insert").map((c) => c.valores)).toEqual([
       { titulo: "Fórmulas", orden: 1, curso_id: UUID.otra },
       { titulo: "Tablas", orden: 2, curso_id: UUID.otra },
     ]);
+    expect(entorno.servidor.de("contenidos", "insert")[0].valores).toEqual([
+      { titulo: "Clase 1", tipo: "VIDEO", url_archivo: "curso/clase1.mp4", orden: 1, modulo_id: 11 },
+      { titulo: "Guía", tipo: "PDF", url_archivo: "curso/guia.pdf", orden: 2, modulo_id: 11 },
+    ]);
     expect(auditadas()).toEqual(["DUPLICAR_CURSO"]);
 
+    // Sin la casilla: solo la estructura.
+    responder(conModulos());
+    await expect(duplicarCurso({}, formulario({ id: UUID.curso }))).resolves.toMatchObject({ ok: true, mensaje: "Se creó «Excel (copia)» en borrador con 2 módulos, sin contenidos" });
+    expect(entorno.servidor.de("contenidos", "insert")).toHaveLength(0);
+
+    responder({ "cursos.select": [{ data: original }, { data: null }], "cursos.insert": { error: { message: "x" } } });
+    await expect(duplicarCurso({}, formulario({ id: UUID.curso }))).resolves.toEqual({ ok: false, mensaje: "No se pudo duplicar el curso" });
+
     responder();
-    await duplicarCurso(formulario({ id: UUID.curso }));
+    await expect(duplicarCurso({}, formulario({ id: UUID.curso }))).resolves.toEqual({ ok: false, mensaje: "El curso no existe" });
     expect(entorno.servidor.de("cursos", "insert")).toHaveLength(0);
   });
 });
@@ -352,15 +382,33 @@ describe("verificar en Culqi un pago en línea cuyo aviso no llegó", () => {
 describe("cupones (HU-32)", () => {
   it("crea cupones válidos y únicos, y los activa o desactiva", async () => {
     conSesion("administrador");
-    responder({ "cupones.insert": [{}, { error: { code: "23505", message: "dup" } }, { error: { message: "otro" } }] });
+    responder({ "cupones.insert": [{ data: { id: 7 } }, { error: { code: "23505", message: "dup" } }, { error: { message: "otro" } }] });
     const cupon = { codigo: " promo20 ", porcentaje: "20", vigencia: "2026-12-31", usos: "" };
-    await expect(crearCupon({}, formulario(cupon))).resolves.toEqual({ ok: true, mensaje: "Cupón PROMO20 creado" });
+    await expect(crearCupon({}, formulario(cupon))).resolves.toEqual({ ok: true, mensaje: "Cupón PROMO20 creado para todos los cursos" });
+    expect(entorno.servidor.de("cupon_cursos", "insert")).toHaveLength(0);
     expect(entorno.servidor.de("cupones", "insert")[0].valores).toEqual({ codigo: "PROMO20", porcentaje_descuento: 20, fecha_vigencia: "2026-12-31", usos_maximos: null });
     await expect(crearCupon({}, formulario(cupon))).resolves.toEqual({ ok: false, mensaje: "Ese código ya existe" });
     await expect(crearCupon({}, formulario(cupon))).resolves.toEqual({ ok: false, mensaje: "otro" });
     await expect(crearCupon({}, formulario({ ...cupon, codigo: "a b" }))).resolves.toMatchObject({ ok: false, mensaje: expect.stringMatching(/4 a 20/) });
     await alternarCupon(formulario({ id: "7", activo: "false" }));
     expect(entorno.servidor.de("cupones", "update")[0]).toMatchObject({ valores: { activo: false }, filtros: [["eq", "id", 7]] });
+  });
+
+  it("HU-32 · asigna el cupón a cursos específicos y no lo deja suelto si eso falla", async () => {
+    conSesion("administrador");
+    const cupon = { codigo: "EXCEL10", porcentaje: "10", vigencia: "2026-12-31", usos: "5", cursos: [UUID.curso, UUID.otra, UUID.curso] };
+    responder({ "cupones.insert": { data: { id: 9 } } });
+    await expect(crearCupon({}, formulario(cupon))).resolves.toEqual({ ok: true, mensaje: "Cupón EXCEL10 creado para 2 cursos" });
+    expect(entorno.servidor.de("cupon_cursos", "insert")[0].valores).toEqual([
+      { cupon_id: 9, curso_id: UUID.curso },
+      { cupon_id: 9, curso_id: UUID.otra },
+    ]);
+
+    responder({ "cupones.insert": { data: { id: 9 } }, "cupon_cursos.insert": { error: { message: "rls" } } });
+    await expect(crearCupon({}, formulario(cupon))).resolves.toEqual({ ok: false, mensaje: "No se pudieron asignar los cursos al cupón" });
+    expect(entorno.servidor.de("cupones", "delete")[0].filtros).toEqual([["eq", "id", 9]]);
+
+    await expect(crearCupon({}, formulario({ ...cupon, cursos: ["x"] }))).resolves.toEqual({ ok: false, mensaje: "Curso no válido" });
   });
 });
 

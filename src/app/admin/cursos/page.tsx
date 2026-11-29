@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { CopyIcon, EyeIcon, EyeOffIcon, LibraryIcon, SearchIcon, StarIcon, Trash2Icon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, LibraryIcon, SearchIcon, StarIcon, Trash2Icon } from "lucide-react";
 import { BotonAccion } from "@/components/boton-accion";
 import { EncabezadoPagina, EstadoBadge, EstadoVacio, PanelTabla, tabla } from "@/components/comunes";
 import { Input } from "@/components/ui/input";
 import { uno } from "@/features/academico/consultas";
-import { cambiarEstadoCurso, duplicarCurso, eliminarCurso } from "@/features/administracion/acciones";
+import { cambiarEstadoCurso, eliminarCurso } from "@/features/administracion/acciones";
+import { DialogoDuplicarCurso } from "@/features/administracion/dialogos";
 import { DialogoCurso, type CursoEditable } from "@/features/administracion/dialogo-curso";
 import { ICONO_MODALIDAD, SiglaCurso } from "@/features/catalogo/portada-curso";
 import { requireRol } from "@/lib/auth";
@@ -147,9 +148,7 @@ export default async function AdminCursosPage({ searchParams }: PageProps<"/admi
                         >
                           {publicado ? <EyeOffIcon /> : <EyeIcon />}
                         </BotonAccion>
-                        <BotonAccion accion={duplicarCurso} campos={{ id: c.id }} variant="ghost" size="icon-sm" aria-label="Duplicar" title="Duplicar">
-                          <CopyIcon />
-                        </BotonAccion>
+                        <DialogoDuplicarCurso id={c.id} titulo={c.titulo} />
                         <BotonAccion
                           accion={eliminarCurso}
                           campos={{ id: c.id }}

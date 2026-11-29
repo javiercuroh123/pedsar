@@ -353,6 +353,36 @@ export type Database = {
           },
         ]
       }
+      cupon_cursos: {
+        Row: {
+          cupon_id: number
+          curso_id: string
+        }
+        Insert: {
+          cupon_id: number
+          curso_id: string
+        }
+        Update: {
+          cupon_id?: number
+          curso_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cupon_cursos_cupon_id_fkey"
+            columns: ["cupon_id"]
+            isOneToOne: false
+            referencedRelation: "cupones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cupon_cursos_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cupones: {
         Row: {
           activo: boolean

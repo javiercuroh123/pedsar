@@ -37,8 +37,12 @@ export interface ResultadoCupon {
   porcentaje?: number;
 }
 
-/** Busca un cupón vigente. Los cupones no son legibles por estudiantes (RLS), por eso usa el cliente admin. */
-async function buscarCupon(codigo: string) {
+/**
+ * Busca un cupón vigente para el curso. Los cupones no son legibles por estudiantes
+ * (RLS), por eso usa el cliente admin. HU-32: si el cupón está asignado a cursos
+ * específicos y este no es uno de ellos, devuelve "NO_APLICA".
+ */
+async function buscarCupon(codigo: string, cursoId: string) {
   const admin = createAdminClient();
   const { data: cupon } = await admin
     .from("cupones")
@@ -55,14 +59,20 @@ async function buscarCupon(codigo: string) {
     ]);
     if (pagados.error || reservados.error || (pagados.count ?? 0) + (reservados.count ?? 0) >= cupon.usos_maximos) return null;
   }
+  // Sin filas en cupon_cursos el cupón vale para todos los cursos. Si la tabla aún no
+  // existe (migración pendiente) se ignora: registrar_matricula vuelve a verificarlo.
+  const { data: asignados, error: errorCursos } = await admin.from("cupon_cursos").select("curso_id").eq("cupon_id", cupon.id);
+  if (!errorCursos && asignados?.length && !asignados.some((a) => a.curso_id === cursoId)) return "NO_APLICA" as const;
   return { id: cupon.id as number, porcentaje: Number(cupon.porcentaje_descuento) };
 }
 
 // HU-32 · Cupones de descuento
-export async function validarCupon(codigo: string): Promise<ResultadoCupon> {
+export async function validarCupon(codigo: string, cursoId: string): Promise<ResultadoCupon> {
   await requireRol("estudiante");
   if (!codigo.trim()) return { ok: false, mensaje: "Ingresa un cupón" };
-  const cupon = await buscarCupon(codigo);
+  if (!z.uuid().safeParse(cursoId).success) return { ok: false, mensaje: "Cupón no válido o vencido" };
+  const cupon = await buscarCupon(codigo, cursoId);
+  if (cupon === "NO_APLICA") return { ok: false, mensaje: "Este cupón no aplica a este curso" };
   return cupon
     ? { ok: true, mensaje: `Cupón aplicado: ${cupon.porcentaje} % de descuento`, porcentaje: cupon.porcentaje }
     : { ok: false, mensaje: "Cupón no válido o vencido" };
@@ -108,7 +118,9 @@ export async function inscribirse(formData: FormData) {
       .eq("id", estudiante.id);
   }
 
-  const cupon = datos.cupon ? await buscarCupon(datos.cupon) : null;
+  const encontrado = datos.cupon ? await buscarCupon(datos.cupon, curso.id) : null;
+  if (encontrado === "NO_APLICA") redirect(`/estudiante/cursos?error=${encodeURIComponent("El cupón no aplica a este curso. Revisa el importe antes de inscribirte.")}`);
+  const cupon = encontrado;
   if (datos.cupon && !cupon) redirect(`/estudiante/cursos?error=${encodeURIComponent("El cupón ya no está disponible. Revisa el importe antes de inscribirte.")}`);
   const monto = Math.round(Number(curso.precio) * (1 - (cupon?.porcentaje ?? 0) / 100) * 100) / 100;
 
