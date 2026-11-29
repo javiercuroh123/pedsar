@@ -22,11 +22,14 @@ export async function generateMetadata({ searchParams }: PageProps<"/verificar">
   return {
     title: titulo,
     description: descripcion,
+    // HU-37 · Imagen propia del certificado en la vista previa de LinkedIn, Facebook y WhatsApp.
     openGraph: {
       title: titulo,
       description: descripcion,
       type: "article",
+      images: [{ url: `/verificar/imagen/${certificado.codigo_unico}`, width: 1200, height: 630, alt: titulo }],
     },
+    twitter: { card: "summary_large_image", title: titulo, description: descripcion, images: [`/verificar/imagen/${certificado.codigo_unico}`] },
   };
 }
 

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { CampoForm, claseControl, DialogoFormulario } from "@/components/dialogo-formulario";
 import { Input } from "@/components/ui/input";
 import type { EstadoFormulario } from "@/features/usuarios/esquemas";
+import { mimeDeArchivo, validarArchivo } from "@/lib/archivos";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { TipoContenido } from "@/types/dominio";
@@ -86,9 +87,13 @@ export function DialogoContenido({ cursoId, modulos }: { cursoId: string; modulo
       const url = String(datos.get("url") ?? "");
       if (!archivo && !url) return { ok: false, mensaje: "Adjunta un archivo o pega un enlace de YouTube, Vimeo o Google Drive" };
       if (archivo) {
-        if (archivo.size > conf.limite * 1024 * 1024) return { ok: false, mensaje: `El archivo supera ${conf.limite} MB` };
+        // HU-50 · Extensión, tipo MIME y tamaño; el bucket vuelve a verificarlos en el servidor.
+        const problema = validarArchivo(archivo, tipo);
+        if (problema) return { ok: false, mensaje: problema };
         const ruta = `${cursoId}/${Date.now()}-${archivo.name.normalize("NFD").replace(/[^\w.-]+/g, "_")}`;
-        const { error } = await createClient().storage.from("contenidos").upload(ruta, archivo, { contentType: archivo.type });
+        const { error } = await createClient()
+          .storage.from("contenidos")
+          .upload(ruta, archivo, { contentType: mimeDeArchivo(archivo.name, archivo.type, tipo)! });
         if (error) return { ok: false, mensaje: `No se pudo subir el archivo: ${error.message}` };
         datos.set("url", ruta);
       }
@@ -161,8 +166,12 @@ export function DialogoContenido({ cursoId, modulos }: { cursoId: string; modulo
               className="sr-only"
               onChange={(e) => {
                 const f = e.target.files?.[0] ?? null;
-                if (f && f.size > conf.limite * 1024 * 1024) toast.error(`El archivo supera ${conf.limite} MB`);
-                setArchivo(f);
+                const problema = f ? validarArchivo(f, tipo) : null;
+                if (problema) {
+                  toast.error(problema);
+                  e.target.value = "";
+                }
+                setArchivo(problema ? null : f);
               }}
             />
           </label>

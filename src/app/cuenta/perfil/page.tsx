@@ -27,7 +27,7 @@ export default async function CuentaPerfilPage({ searchParams }: PageProps<"/cue
   const supabase = await createClient();
   const esStaff = usuario.rol !== "estudiante";
   const [{ data: extra }, firma] = await Promise.all([
-    supabase.from("perfiles").select("telefono, documento, fecha_nacimiento, biografia").eq("id", usuario.id).single(),
+    supabase.from("perfiles").select("telefono, documento, fecha_nacimiento, biografia, certificaciones").eq("id", usuario.id).single(),
     // HU-11 · Firma del personal para los certificados de sus cursos.
     esStaff && activa === "datos" ? leerFirma({ usuarioId: usuario.id }) : Promise.resolve(null),
   ]);
@@ -49,6 +49,7 @@ export default async function CuentaPerfilPage({ searchParams }: PageProps<"/cue
               documento={extra?.documento ?? null}
               especialidad={usuario.especialidad}
               biografia={extra?.biografia ?? null}
+              certificaciones={extra?.certificaciones ?? null}
               avatar={usuario.avatar_url}
               esStaff={esStaff}
               etiquetaRol={ETIQUETA_ROL[usuario.rol]}

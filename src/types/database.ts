@@ -1118,6 +1118,7 @@ export type Database = {
           avatar_url: string | null
           biografia: string | null
           canal_notificacion: "AMBOS" | "CORREO" | "IN_APP"
+          certificaciones: string | null
           correo: string
           documento: string | null
           especialidad: string | null
@@ -1137,6 +1138,7 @@ export type Database = {
           avatar_url?: string | null
           biografia?: string | null
           canal_notificacion?: "AMBOS" | "CORREO" | "IN_APP"
+          certificaciones?: string | null
           correo: string
           documento?: string | null
           especialidad?: string | null
@@ -1156,6 +1158,7 @@ export type Database = {
           avatar_url?: string | null
           biografia?: string | null
           canal_notificacion?: "AMBOS" | "CORREO" | "IN_APP"
+          certificaciones?: string | null
           correo?: string
           documento?: string | null
           especialidad?: string | null
@@ -1495,6 +1498,7 @@ export type Database = {
           apellidos: string
           avatar_url: string
           biografia: string
+          certificaciones: string
           especialidad: string
           id: string
           nombres: string

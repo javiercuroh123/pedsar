@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { listaCertificaciones } from "@/lib/certificaciones";
 import { formatearFecha } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/client";
 import { formatearCelular } from "@/lib/telefono";
@@ -26,6 +27,8 @@ interface Props {
   especialidad: string | null;
   /** HU-34 · Presentación pública (solo personal: instructor o administrador). */
   biografia?: string | null;
+  /** HU-34 · Certificaciones públicas, una por línea (solo personal). */
+  certificaciones?: string | null;
   avatar: string | null;
   esStaff: boolean;
   /** «Administrador», «Instructor» o «Estudiante». */
@@ -182,6 +185,24 @@ export function FormularioPerfil(p: Props) {
               </dd>
             </div>
           )}
+          {p.esStaff && (
+            <div className="min-w-0 sm:col-span-2">
+              <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Certificaciones</dt>
+              <dd className="mt-1 text-sm">
+                {p.certificaciones ? (
+                  <ul className="list-disc space-y-0.5 pl-5">
+                    {listaCertificaciones(p.certificaciones).map((c) => (
+                      <li key={c} className="break-words">
+                        {c}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="text-muted-foreground italic">Sin registrar · se muestran en el detalle de tus cursos</span>
+                )}
+              </dd>
+            </div>
+          )}
         </dl>
       </section>
     );
@@ -248,6 +269,23 @@ export function FormularioPerfil(p: Props) {
             />
             <p id="p-bio-ayuda" className="text-xs text-muted-foreground">
               Se muestra a los visitantes en el detalle de tus cursos.
+            </p>
+          </div>
+        )}
+        {p.esStaff && (
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="p-cert">Certificaciones</Label>
+            <Textarea
+              id="p-cert"
+              name="certificaciones"
+              rows={3}
+              maxLength={600}
+              defaultValue={p.certificaciones ?? ""}
+              aria-describedby="p-cert-ayuda"
+              placeholder={"Microsoft Certified: Azure Fundamentals (2025)\nCisco CCNA (2024)"}
+            />
+            <p id="p-cert-ayuda" className="text-xs text-muted-foreground">
+              Una por línea. Se muestran a los visitantes en el detalle de tus cursos.
             </p>
           </div>
         )}

@@ -159,6 +159,7 @@ export interface UsuarioEditable {
   documento: string | null;
   especialidad: string | null;
   biografia: string | null;
+  certificaciones: string | null;
 }
 
 /** HU-03 · Edición de los datos de un usuario por el administrador. */
@@ -202,6 +203,9 @@ export function DialogoEditarUsuario({ usuario }: { usuario: UsuarioEditable }) 
             </CampoForm>
             <CampoForm etiqueta="Biografía" htmlFor={`${p}-bio`} ayuda="Se muestra en el detalle de sus cursos (hasta 600 caracteres)" className="sm:col-span-2">
               <Textarea id={`${p}-bio`} name="biografia" rows={3} maxLength={600} defaultValue={usuario.biografia ?? ""} />
+            </CampoForm>
+            <CampoForm etiqueta="Certificaciones" htmlFor={`${p}-cert`} ayuda="Una por línea · se muestran en el detalle de sus cursos" className="sm:col-span-2">
+              <Textarea id={`${p}-cert`} name="certificaciones" rows={3} maxLength={600} defaultValue={usuario.certificaciones ?? ""} />
             </CampoForm>
           </>
         )}

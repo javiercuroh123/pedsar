@@ -625,6 +625,7 @@ const edicionUsuarioSchema = z.object({
     .optional(),
   especialidad: z.string().trim().max(120).optional(),
   biografia: z.string().trim().max(600, "La biografía admite hasta 600 caracteres").optional(),
+  certificaciones: z.string().trim().max(600, "Las certificaciones admiten hasta 600 caracteres").optional(),
 });
 
 /**
@@ -649,6 +650,7 @@ export async function editarUsuario(_: EstadoFormulario, formData: FormData): Pr
       documento: d.data.documento || null,
       especialidad: (esPersonal && d.data.especialidad) || null,
       biografia: (esPersonal && d.data.biografia) || null,
+      certificaciones: (esPersonal && d.data.certificaciones) || null,
     })
     .eq("id", d.data.id);
   if (error) return { ok: false, mensaje: "No se pudieron guardar los datos del usuario" };

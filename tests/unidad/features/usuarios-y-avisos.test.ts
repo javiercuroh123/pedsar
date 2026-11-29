@@ -217,6 +217,24 @@ describe("perfil (HU-15)", () => {
     expect(entorno.servidor.de("perfiles", "update")[0].valores).not.toHaveProperty("biografia");
   });
 
+  it("el instructor edita sus certificaciones; el estudiante no (HU-34)", async () => {
+    conSesion("instructor");
+    await actualizarPerfil({}, formulario({ ...datos, certificaciones: "  Cisco CCNA (2024)\nAzure Fundamentals  " }));
+    await actualizarPerfil({}, formulario({ ...datos, certificaciones: "" }));
+    const guardados = entorno.servidor.de("perfiles", "update").map((c) => c.valores as Record<string, unknown>);
+    expect(guardados[0]).toMatchObject({ certificaciones: "Cisco CCNA (2024)\nAzure Fundamentals" });
+    expect(guardados[1]).toMatchObject({ certificaciones: null });
+    await expect(actualizarPerfil({}, formulario({ ...datos, certificaciones: "x".repeat(601) }))).resolves.toEqual({
+      ok: false,
+      mensaje: "Las certificaciones admiten hasta 600 caracteres",
+    });
+
+    conSesion("estudiante");
+    responder();
+    await actualizarPerfil({}, formulario({ ...datos, certificaciones: "Inventada" }));
+    expect(entorno.servidor.de("perfiles", "update")[0].valores).not.toHaveProperty("certificaciones");
+  });
+
   it("guarda el celular solo con dígitos y rechaza números que no son celulares peruanos", async () => {
     conSesion("estudiante");
     await actualizarPerfil({}, formulario({ ...datos, telefono: "+51 987 654 321" }));

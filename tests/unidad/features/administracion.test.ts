@@ -514,7 +514,7 @@ describe("usuarios y roles (HU-03 · HU-34)", () => {
 
   it("HU-03 · edita los datos de un usuario; especialidad y biografía solo del personal", async () => {
     conSesion("administrador");
-    const datos = { id: UUID.estudiante, nombres: " Ana ", apellidos: "Quispe", telefono: "987 654 321", documento: "45678912", especialidad: "Excel", biografia: "Bio" };
+    const datos = { id: UUID.estudiante, nombres: " Ana ", apellidos: "Quispe", telefono: "987 654 321", documento: "45678912", especialidad: "Excel", biografia: "Bio", certificaciones: "CCNA" };
     await expect(editarUsuario({}, formulario({ ...datos, id: "x" }))).resolves.toMatchObject({ ok: false });
     await expect(editarUsuario({}, formulario({ ...datos, telefono: "123" }))).resolves.toEqual({ ok: false, mensaje: "El celular debe tener 9 dígitos y empezar con 9" });
 
@@ -524,14 +524,14 @@ describe("usuarios y roles (HU-03 · HU-34)", () => {
     responder({ "perfiles.select": { data: { rol: "estudiante" } } });
     await expect(editarUsuario({}, formulario(datos))).resolves.toEqual({ ok: true, mensaje: "Datos del usuario actualizados" });
     expect(entorno.servidor.de("perfiles", "update")[0]).toMatchObject({
-      valores: { nombres: "Ana", apellidos: "Quispe", telefono: "987654321", documento: "45678912", especialidad: null, biografia: null },
+      valores: { nombres: "Ana", apellidos: "Quispe", telefono: "987654321", documento: "45678912", especialidad: null, biografia: null, certificaciones: null },
       filtros: [["eq", "id", UUID.estudiante]],
     });
     expect(auditadas()).toEqual(["EDITAR_USUARIO"]);
 
     responder({ "perfiles.select": { data: { rol: "instructor" } } });
     await editarUsuario({}, formulario({ ...datos, id: UUID.instructor, telefono: "", documento: "" }));
-    expect(entorno.servidor.de("perfiles", "update")[0].valores).toMatchObject({ telefono: null, documento: null, especialidad: "Excel", biografia: "Bio" });
+    expect(entorno.servidor.de("perfiles", "update")[0].valores).toMatchObject({ telefono: null, documento: null, especialidad: "Excel", biografia: "Bio", certificaciones: "CCNA" });
 
     responder({ "perfiles.select": { data: { rol: "instructor" } }, "perfiles.update": { error: { message: "rls" } } });
     await expect(editarUsuario({}, formulario(datos))).resolves.toEqual({ ok: false, mensaje: "No se pudieron guardar los datos del usuario" });

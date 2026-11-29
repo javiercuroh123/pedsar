@@ -11,6 +11,7 @@ import { GET as pdfComprobante } from "@/app/comprobantes/[id]/pdf/route";
 import { GET as exportarDatos } from "@/app/cuenta/exportar/route";
 import { GET as descargarContenido } from "@/app/estudiante/contenidos/[id]/descargar/route";
 import { GET as exportarReporteCurso } from "@/app/instructor/notas/exportar/route";
+import { GET as imagenCertificado } from "@/app/(publico)/verificar/imagen/[codigo]/route";
 import { leerPdf, leerXlsx } from "../../apoyo/archivos";
 import { conSesion, entorno, Redireccion, responder, UUID } from "../../apoyo/entorno";
 
@@ -407,5 +408,29 @@ describe("salud y verificación de correo", () => {
       accion: "DESCARGAR_MATERIAL",
       detalle: { contenido: 12, titulo: "Guía de Excel", tipo: "PDF" },
     });
+  });
+});
+
+describe("imagen del certificado para redes (HU-37): GET /verificar/imagen/[codigo]", () => {
+  const fila = { codigo_unico: "PED-2026-ABCDEFGH", estudiante: "Ana Lucía Quispe", curso: "Excel avanzado", duracion_horas: 24, fecha_emision: "2026-09-30", nota_final: 16, instructor: "Luis Ramos" };
+
+  it("genera la imagen horizontal y la cuadrada en PNG, sin pedir sesión", async () => {
+    for (const [formato, ancho, alto] of [["horizontal", 1200, 630], ["cuadrado", 1080, 1080]] as const) {
+      responder({ "rpc:verificar_certificado": { data: [fila] } });
+      const r = await imagenCertificado(pedido(`/verificar/imagen/ped-2026-abcdefgh?formato=${formato}`), contexto({ codigo: "ped-2026-abcdefgh" }));
+      expect(r.status).toBe(200);
+      expect(r.headers.get("content-type")).toBe("image/png");
+      const png = Buffer.from(await r.arrayBuffer());
+      expect(png.subarray(1, 4).toString()).toBe("PNG");
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([ancho, alto]);
+      expect(entorno.servidor.de("rpc:verificar_certificado")[0].valores).toEqual({ p_codigo: "PED-2026-ABCDEFGH" });
+    }
+  }, 30000);
+
+  it("404 si el código no existe o no tiene un formato válido", async () => {
+    responder({ "rpc:verificar_certificado": { data: [] } });
+    expect((await imagenCertificado(pedido("/verificar/imagen/PED-2026-NOEXISTE"), contexto({ codigo: "PED-2026-NOEXISTE" }))).status).toBe(404);
+    expect((await imagenCertificado(pedido("/verificar/imagen/x"), contexto({ codigo: "<script>" }))).status).toBe(404);
+    expect(entorno.servidor.de("rpc:verificar_certificado")).toHaveLength(1);
   });
 });

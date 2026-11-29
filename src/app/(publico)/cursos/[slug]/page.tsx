@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import {
   ArrowRightIcon,
   AwardIcon,
+  BadgeCheckIcon,
   CalendarDaysIcon,
   CheckCircle2Icon,
   ChevronRightIcon,
@@ -23,6 +24,7 @@ import { IndicadorCupo } from "@/features/catalogo/curso-card";
 import { ICONO_MODALIDAD, PortadaCurso } from "@/features/catalogo/portada-curso";
 import { Estrellas, formatearPromedio } from "@/features/comunidad/estrellas";
 import { getUsuarioActual } from "@/lib/auth";
+import { listaCertificaciones } from "@/lib/certificaciones";
 import { createClient } from "@/lib/supabase/server";
 import {
   ETIQUETA_MODALIDAD,
@@ -215,6 +217,20 @@ export default async function CursoPage({ params }: PageProps<"/cursos/[slug]">)
                 {/* HU-34 · Biografía del instructor */}
                 {curso.instructor?.biografia && (
                   <p className="mt-4 border-t pt-4 text-sm leading-relaxed break-words whitespace-pre-line text-muted-foreground">{curso.instructor.biografia}</p>
+                )}
+                {/* HU-34 · Certificaciones del instructor */}
+                {listaCertificaciones(curso.instructor?.certificaciones).length > 0 && (
+                  <div className="mt-4 border-t pt-4">
+                    <h3 className="text-sm font-semibold">Certificaciones</h3>
+                    <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
+                      {listaCertificaciones(curso.instructor?.certificaciones).map((c) => (
+                        <li key={c} className="flex items-start gap-2 break-words">
+                          <BadgeCheckIcon className="mt-0.5 size-4 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden />
+                          {c}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </div>
             </section>

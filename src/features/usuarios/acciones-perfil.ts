@@ -20,6 +20,8 @@ const perfilSchema = z.object({
   especialidad: z.string().trim().max(120).optional(),
   // HU-34 · Presentación pública del instructor en el detalle del curso.
   biografia: z.string().trim().max(600, "La biografía admite hasta 600 caracteres").optional(),
+  // HU-34 · Certificaciones públicas del instructor, una por línea.
+  certificaciones: z.string().trim().max(600, "Las certificaciones admiten hasta 600 caracteres").optional(),
   avatarUrl: z.union([z.url(), z.literal("")]).optional(),
 });
 
@@ -39,6 +41,7 @@ export async function actualizarPerfil(_: EstadoFormulario, formData: FormData):
       ...(d.data.fechaNacimiento !== undefined && { fecha_nacimiento: d.data.fechaNacimiento || null }),
       ...(usuario.rol !== "estudiante" && { especialidad: d.data.especialidad || null }),
       ...(usuario.rol !== "estudiante" && d.data.biografia !== undefined && { biografia: d.data.biografia || null }),
+      ...(usuario.rol !== "estudiante" && d.data.certificaciones !== undefined && { certificaciones: d.data.certificaciones || null }),
       ...(d.data.avatarUrl !== undefined && { avatar_url: d.data.avatarUrl || null }),
     })
     .eq("id", usuario.id);

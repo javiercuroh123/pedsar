@@ -158,6 +158,11 @@ describe("portal del instructor", () => {
     expect(entorno.servidor.de("contenidos", "insert")[2].valores).toMatchObject({ tipo: "VIDEO" });
     await expect(crearContenido({}, formulario({ ...contenido, tipo: "ENLACE", url: "javascript:alert(1)" }))).resolves.toEqual({ ok: false, mensaje: "La URL debe empezar con https://" });
     await expect(crearContenido({}, formulario({ ...contenido, url: "" }))).resolves.toEqual({ ok: false, mensaje: "Adjunta un archivo o escribe la URL" });
+    // HU-50 · La extensión del archivo guardado debe corresponder al tipo.
+    await expect(crearContenido({}, formulario({ ...contenido, url: `${UUID.curso}/script.exe` }))).resolves.toEqual({ ok: false, mensaje: "Formato de archivo no permitido" });
+    await expect(crearContenido({}, formulario({ ...contenido, tipo: "VIDEO", url: `${UUID.curso}/guia.pdf` }))).resolves.toEqual({ ok: false, mensaje: "El video debe ser MP4 o WebM" });
+    await expect(crearContenido({}, formulario({ ...contenido, url: "../otro-curso/guia.pdf" }))).resolves.toEqual({ ok: false, mensaje: "Ruta de archivo no válida" });
+    await expect(editarContenido({}, formulario({ id: "8", titulo: "Clase 1", tipo: "VIDEO", url: `${UUID.curso}/guia.pdf` }))).resolves.toEqual({ ok: false, mensaje: "El video debe ser MP4 o WebM" });
 
     await eliminarModulo(formulario({ id: "3" }));
     await eliminarContenido(formulario({ id: "8" }));

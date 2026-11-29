@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftIcon, DownloadIcon, Share2Icon } from "lucide-react";
+import { ArrowLeftIcon, DownloadIcon, ImageIcon, Share2Icon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { listarMisInscripciones } from "@/features/academico/consultas";
 import { datosCertificado } from "@/features/certificacion/consultas";
@@ -55,6 +55,16 @@ export default async function CertificadoPage({ params }: PageProps<"/estudiante
       <p className="text-center text-xs text-muted-foreground">
         El PDF incluye un código QR que lleva a la verificación pública del certificado.
       </p>
+      {/* HU-37 · Imágenes listas para publicar; al compartir el enlace, las redes muestran la horizontal. */}
+      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-2 text-sm">
+        <span className="text-muted-foreground">Imagen para publicar:</span>
+        <a href={`/verificar/imagen/${codigo}?formato=horizontal`} download={`certificado-${codigo}.png`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <ImageIcon /> LinkedIn y Facebook
+        </a>
+        <a href={`/verificar/imagen/${codigo}?formato=cuadrado`} download={`certificado-${codigo}-cuadrado.png`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <ImageIcon /> WhatsApp e Instagram
+        </a>
+      </div>
     </div>
   );
 }

@@ -42,7 +42,7 @@ export default async function AdminUsuariosPage({ searchParams }: PageProps<"/ad
 
   const [{ data }, { data: todos }] = await Promise.all([
     (() => {
-      let c = supabase.from("perfiles").select("id, nombres, apellidos, correo, rol, estado, fecha_registro, avatar_url, especialidad, telefono, documento, biografia").order("fecha_registro", { ascending: false }).limit(300);
+      let c = supabase.from("perfiles").select("id, nombres, apellidos, correo, rol, estado, fecha_registro, avatar_url, especialidad, telefono, documento, biografia, certificaciones").order("fecha_registro", { ascending: false }).limit(300);
       if (pestana !== "todos") c = c.eq("rol", pestana);
       if (texto) c = c.or(`nombres.ilike.%${texto}%,apellidos.ilike.%${texto}%,correo.ilike.%${texto}%`);
       return c;

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { emitirCertificadosAutomaticos } from "@/features/certificacion/emision-automatica";
 import { notificarInscritosDelCurso } from "@/features/notificaciones/enviar";
+import { rutaValidaPara } from "@/lib/archivos";
 import { registrarActividad } from "@/lib/auditoria";
 import { requireRol } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -80,11 +81,23 @@ const esUrlVideoEmbebible = (url: string) =>
     url,
   );
 
+/**
+ * HU-50 · Un archivo del bucket debe tener una extensión válida para su tipo
+ * (un PDF no se registra como video ni al revés). Las URL externas no se revisan aquí.
+ */
+function validarRutaContenido(url: string, tipo: "PDF" | "VIDEO" | "ENLACE") {
+  if (tipo === "ENLACE" || /^https?:\/\//.test(url)) return null;
+  if (url.includes("..") || url.startsWith("/")) return "Ruta de archivo no válida";
+  return rutaValidaPara(url, tipo) ? null : tipo === "VIDEO" ? "El video debe ser MP4 o WebM" : "Formato de archivo no permitido";
+}
+
 export async function crearContenido(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
   const usuario = await staff();
   const d = contenidoSchema.safeParse(Object.fromEntries(formData));
   if (!d.success) return fallo(d.error);
   if (d.data.tipo === "ENLACE" && !/^https?:\/\//.test(d.data.url)) return { ok: false, mensaje: "La URL debe empezar con https://" };
+  const errorArchivo = validarRutaContenido(d.data.url, d.data.tipo);
+  if (errorArchivo) return { ok: false, mensaje: errorArchivo };
   const tipoFinal = d.data.tipo === "ENLACE" && esUrlVideoEmbebible(d.data.url) ? "VIDEO" : d.data.tipo;
   const supabase = await createClient();
   const { count } = await supabase.from("contenidos").select("id", { head: true, count: "exact" }).eq("modulo_id", d.data.moduloId);
@@ -102,6 +115,8 @@ export async function editarContenido(_: EstadoFormulario, formData: FormData): 
   const d = editarContenidoSchema.safeParse(Object.fromEntries(formData));
   if (!d.success) return fallo(d.error);
   if (d.data.tipo === "ENLACE" && !/^https?:\/\//.test(d.data.url)) return { ok: false, mensaje: "La URL debe empezar con https://" };
+  const errorArchivo = validarRutaContenido(d.data.url, d.data.tipo);
+  if (errorArchivo) return { ok: false, mensaje: errorArchivo };
   const tipoFinal = d.data.tipo === "ENLACE" && esUrlVideoEmbebible(d.data.url) ? "VIDEO" : d.data.tipo;
   const supabase = await createClient();
   const { error } = await supabase
