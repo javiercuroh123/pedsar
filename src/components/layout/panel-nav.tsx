@@ -8,6 +8,7 @@ import {
   ChartColumnIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
+  CloudOffIcon,
   CreditCardIcon,
   FolderOpenIcon,
   GlobeIcon,
@@ -36,7 +37,7 @@ import { AvatarIniciales } from "@/components/comunes";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { GrupoNav, IconoNav } from "@/config/navegacion";
-import { cerrarSesion } from "@/features/usuarios/acciones";
+import { BotonInstalarApp, cerrarSesionLimpia } from "@/components/pwa";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 
@@ -45,6 +46,7 @@ const ICONOS: Record<IconoNav, LucideIcon> = {
   plantillas: LayoutTemplateIcon,
   banco: LibraryIcon,
   apuntes: StickyNoteIcon,
+  sinConexion: CloudOffIcon,
   cursos: BookOpenIcon,
   evaluaciones: ClipboardCheckIcon,
   pagos: ReceiptIcon,
@@ -149,6 +151,8 @@ export function ContenidoLateral({
         <PanelNav grupos={grupos} noLeidas={noLeidas} alNavegar={alNavegar} />
       </div>
       <div className="relative space-y-2 p-4">
+        {/* HU-39 · Solo aparece cuando el navegador permite instalar la app. */}
+        <BotonInstalarApp className="h-9 w-full justify-start border-zinc-700 bg-transparent px-3 text-zinc-300 hover:bg-sidebar-accent hover:text-white" />
         <Link
           href="/"
           onClick={alNavegar}
@@ -167,7 +171,7 @@ export function ContenidoLateral({
             <button
               type="button"
               disabled={saliendo}
-              onClick={() => iniciar(() => cerrarSesion())}
+              onClick={() => iniciar(() => cerrarSesionLimpia())}
               aria-label="Cerrar sesión"
               title="Cerrar sesión"
               className="grid size-8 shrink-0 place-items-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"

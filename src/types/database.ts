@@ -1089,6 +1089,7 @@ export type Database = {
       }
       notificaciones: {
         Row: {
+          push_procesada_en: string | null
           enlace: string | null
           fecha_envio: string
           id: number
@@ -1098,6 +1099,7 @@ export type Database = {
           usuario_id: string
         }
         Insert: {
+          push_procesada_en?: string | null
           enlace?: string | null
           fecha_envio?: string
           id?: never
@@ -1107,6 +1109,7 @@ export type Database = {
           usuario_id: string
         }
         Update: {
+          push_procesada_en?: string | null
           enlace?: string | null
           fecha_envio?: string
           id?: never
@@ -1199,6 +1202,7 @@ export type Database = {
       }
       perfiles: {
         Row: {
+          push_categorias: string[]
           actualizado_en: string
           apellidos: string
           avatar_url: string | null
@@ -1219,6 +1223,7 @@ export type Database = {
           telefono: string | null
         }
         Insert: {
+          push_categorias?: string[]
           actualizado_en?: string
           apellidos?: string
           avatar_url?: string | null
@@ -1239,6 +1244,7 @@ export type Database = {
           telefono?: string | null
         }
         Update: {
+          push_categorias?: string[]
           actualizado_en?: string
           apellidos?: string
           avatar_url?: string | null
@@ -1312,6 +1318,47 @@ export type Database = {
             columns: ["curso_origen_id"]
             isOneToOne: false
             referencedRelation: "cursos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_suscripciones: {
+        Row: {
+          agente: string | null
+          auth: string
+          creado_en: string
+          endpoint: string
+          id: number
+          p256dh: string
+          ultimo_envio: string | null
+          usuario_id: string
+        }
+        Insert: {
+          agente?: string | null
+          auth: string
+          creado_en?: string
+          endpoint: string
+          id?: never
+          p256dh: string
+          ultimo_envio?: string | null
+          usuario_id?: string
+        }
+        Update: {
+          agente?: string | null
+          auth?: string
+          creado_en?: string
+          endpoint?: string
+          id?: never
+          p256dh?: string
+          ultimo_envio?: string | null
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_suscripciones_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1752,6 +1799,7 @@ export type Database = {
       programar_rol_temporal: { Args: { p_usuario: string; p_desde: string; p_hasta: string; p_motivo: string }; Returns: number }
       cancelar_rol_temporal: { Args: { p_id: number }; Returns: undefined }
       registrar_visualizacion: { Args: { p_contenido: number; p_segundos: number }; Returns: undefined }
+      registrar_suscripcion_push: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_agente: string }; Returns: undefined }
       registrar_matricula: {
         Args: { p_estudiante: string; p_curso: string; p_metodo: Database["public"]["Enums"]["metodo_pago"]; p_cupon: string; p_monto: number; p_facturacion: Json }
         Returns: { inscripcion_id: string; codigo: string; vence_en: string | null; pago_id: string; monto: number; cupon_id: number | null }[]

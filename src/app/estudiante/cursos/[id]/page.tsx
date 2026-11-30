@@ -20,6 +20,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { marcarCompletado } from "@/features/academico/acciones-estudiante";
 import { listarModulosConContenidos, type ContenidoAula } from "@/features/academico/consultas";
 import { ProveedorControlVideo } from "@/features/academico/control-video";
+import { GuardarSinConexion } from "@/features/academico/guardar-sin-conexion";
 import { NotasVideo } from "@/features/academico/notas-video";
 import { srcConApi, srcConInicio } from "@/features/academico/reproductor";
 import { ReproductorLeccion } from "@/features/academico/reproductor-leccion";
@@ -57,7 +58,7 @@ async function resolverUrl(c: ContenidoAula) {
   return data?.signedUrl ?? null;
 }
 
-// HU-08 · Aula virtual · HU-26 · HU-27 · HU-28 · HU-61 notas en el video
+// HU-08 · Aula virtual · HU-26 · HU-27 · HU-28 · HU-61 notas en el video · HU-38 PDF sin conexión
 export default async function AulaPage({ params, searchParams }: PageProps<"/estudiante/cursos/[id]">) {
   const usuario = await requireRol("estudiante");
   const { id } = await params;
@@ -232,6 +233,12 @@ export default async function AulaPage({ params, searchParams }: PageProps<"/est
                 <a href={url} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "ghost", size: "sm" })}>
                   <ExternalLinkIcon /> Abrir
                 </a>
+              </div>
+            )}
+            {/* HU-38 · Los PDF se pueden guardar en el dispositivo para leerlos sin conexión. */}
+            {url && actual.tipo === "PDF" && (
+              <div className="mt-2 flex justify-end">
+                <GuardarSinConexion id={actual.id} titulo={actual.titulo} curso={curso.titulo} cursoId={id} inscripcionId={inscripcion.id} />
               </div>
             )}
             {conReproductor && <NotasVideo key={actual.id} contenidoId={actual.id} notasIniciales={notas ?? []} />}

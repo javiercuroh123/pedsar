@@ -19,6 +19,9 @@ const serverEnvSchema = z.object({
   // HU-21 · HU-40 · Clave que pg_cron envía a /api/cron/recordatorios (Bearer). Sin ella la ruta no envía nada.
   CRON_SECRET: z.string().optional(),
   EMAIL_FROM: z.string().default("PEDSAR <no-reply@pedsar.pe>"),
+  // HU-62 · Clave privada VAPID (par de NEXT_PUBLIC_VAPID_PUBLIC_KEY) y contacto del remitente.
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default("mailto:informes@pedsar.pe"),
 });
 
 export const serverEnv = serverEnvSchema.parse(process.env);

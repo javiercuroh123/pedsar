@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { marcarTodasLeidas } from "@/features/notificaciones/acciones";
 import type { Notificacion } from "@/features/notificaciones/consultas";
-import { cerrarSesion } from "@/features/usuarios/acciones";
+import { cerrarSesionLimpia } from "@/components/pwa";
 import { cn } from "@/lib/utils";
 
 const hace = (fecha: string) => {
@@ -140,7 +140,7 @@ export function MenuUsuario({ nombre, correo, avatar, rol }: { nombre: string; c
           <GlobeIcon /> Sitio público
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => iniciar(() => cerrarSesion())}>
+        <DropdownMenuItem variant="destructive" onClick={() => iniciar(() => cerrarSesionLimpia())}>
           <LogOutIcon /> Cerrar sesión
         </DropdownMenuItem>
       </DropdownMenuContent>

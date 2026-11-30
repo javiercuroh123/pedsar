@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BellIcon, BellOffIcon, CheckCheckIcon } from "lucide-react";
 import { BotonAccion } from "@/components/boton-accion";
+import { BotonInstalarApp } from "@/components/pwa";
 import { EncabezadoPagina, EstadoVacio, PestanasEnlace, Pildora } from "@/components/comunes";
 import { actualizarCanalNotificacion, marcarTodasLeidas } from "@/features/notificaciones/acciones";
 import { CATEGORIAS_NOTIFICACION, categoriaNotificacion } from "@/features/notificaciones/categorias";
+import { ControlPush } from "@/features/notificaciones/control-push";
 import { listarNotificaciones } from "@/features/notificaciones/consultas";
 import { requireUsuario } from "@/lib/auth";
+import { publicEnv } from "@/lib/env";
 import { formatearFechaHora } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -19,14 +22,14 @@ const CANALES = [
   { v: "CORREO", t: "Solo por correo", d: "Envía recordatorios de sesiones y evaluaciones a tu correo." },
 ] as const;
 
-// HU-51 · HU-21 · HU-41 · HU-64 · Notificaciones y recordatorios · HU-49 · Filtro por tipo
+// HU-51 · HU-21 · HU-41 · HU-64 · Notificaciones y recordatorios · HU-49 · Filtro por tipo · HU-39 · HU-62
 export default async function CuentaNotificacionesPage({ searchParams }: PageProps<"/cuenta/notificaciones">) {
   const usuario = await requireUsuario();
   const { tipo } = await searchParams;
   const supabase = await createClient();
   const [notificaciones, { data: perfil }] = await Promise.all([
     listarNotificaciones(usuario.id, 100),
-    supabase.from("perfiles").select("canal_notificacion").eq("id", usuario.id).maybeSingle(),
+    supabase.from("perfiles").select("canal_notificacion, push_categorias").eq("id", usuario.id).maybeSingle(),
   ]);
   const canalActual = perfil?.canal_notificacion ?? "AMBOS";
   const noLeidas = notificaciones.filter((n) => !n.leida).length;
@@ -65,6 +68,21 @@ export default async function CuentaNotificacionesPage({ searchParams }: PagePro
               {c.t}
             </BotonAccion>
           ))}
+        </div>
+      </section>
+      {/* HU-62 · Push en este dispositivo · HU-39 · App instalable */}
+      <section className="grid gap-6 rounded-2xl border bg-card p-5 shadow-xs lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div>
+          <h2 className="text-sm font-semibold">Notificaciones push</h2>
+          <p className="mt-1 mb-3 text-xs text-muted-foreground">
+            Recibe los avisos en el navegador o en el celular aunque no tengas PEDSAR abierto. Se activan en cada dispositivo.
+          </p>
+          <ControlPush clavePublica={publicEnv.NEXT_PUBLIC_VAPID_PUBLIC_KEY} categorias={perfil?.push_categorias ?? CATEGORIAS_NOTIFICACION.map((c) => c.valor)} />
+        </div>
+        <div className="rounded-xl bg-muted/50 p-4">
+          <h2 className="text-sm font-semibold">App en tu celular</h2>
+          <p className="mt-1 mb-3 text-xs text-muted-foreground">Instala PEDSAR como una app para abrirla desde la pantalla de inicio, sin buscar la página.</p>
+          <BotonInstalarApp variante="ayuda" className="text-xs text-muted-foreground" />
         </div>
       </section>
       {presentes.length > 1 && (
