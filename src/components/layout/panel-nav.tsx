@@ -13,6 +13,7 @@ import {
   GlobeIcon,
   GraduationCapIcon,
   LayoutDashboardIcon,
+  LayoutTemplateIcon,
   LogOutIcon,
   MessagesSquareIcon,
   PanelLeftIcon,
@@ -39,6 +40,7 @@ import { Logo } from "./logo";
 
 const ICONOS: Record<IconoNav, LucideIcon> = {
   inicio: LayoutDashboardIcon,
+  plantillas: LayoutTemplateIcon,
   cursos: BookOpenIcon,
   evaluaciones: ClipboardCheckIcon,
   pagos: ReceiptIcon,

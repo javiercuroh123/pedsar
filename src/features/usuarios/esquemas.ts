@@ -26,6 +26,21 @@ export const terminosSchema = z.object({ aceptaPrivacidad: registroSchema.shape.
 
 export const recuperarSchema = z.object({ correo: z.email("Correo no válido") });
 
+/**
+ * HU-44 · Correo pendiente de verificar. Se guarda en una cookie solo-servidor
+ * (no en la URL) para que /verificar-correo lo muestre ya escrito.
+ */
+export const COOKIE_VERIFICAR = "pedsar-verificar";
+
+/** HU-44 · Código de 6 dígitos que llega al correo tras el registro. */
+export const verificarCodigoSchema = z.object({
+  correo: z.email("Correo no válido"),
+  codigo: z
+    .string()
+    .transform((v) => v.replace(/\s/g, ""))
+    .pipe(z.string().regex(/^\d{6}$/, "El código tiene 6 dígitos")),
+});
+
 export const nuevaContrasenaSchema = z
   .object({ contrasena: registroSchema.shape.contrasena, confirmar: z.string() })
   .refine((d) => d.contrasena === d.confirmar, { path: ["confirmar"], message: "Las contraseñas no coinciden" });

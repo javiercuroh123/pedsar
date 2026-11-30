@@ -1182,6 +1182,54 @@ export type Database = {
           },
         ]
       }
+      plantillas_curso: {
+        Row: {
+          autor_id: string | null
+          creado_en: string
+          curso_origen_id: string | null
+          datos: Json
+          descripcion: string | null
+          estructura: Json
+          id: number
+          nombre: string
+        }
+        Insert: {
+          autor_id?: string | null
+          creado_en?: string
+          curso_origen_id?: string | null
+          datos?: Json
+          descripcion?: string | null
+          estructura?: Json
+          id?: never
+          nombre: string
+        }
+        Update: {
+          autor_id?: string | null
+          creado_en?: string
+          curso_origen_id?: string | null
+          datos?: Json
+          descripcion?: string | null
+          estructura?: Json
+          id?: never
+          nombre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plantillas_curso_autor_id_fkey"
+            columns: ["autor_id"]
+            isOneToOne: false
+            referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plantillas_curso_curso_origen_id_fkey"
+            columns: ["curso_origen_id"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recordatorios_enviados: {
         Row: {
           enviado_en: string
@@ -1312,6 +1360,59 @@ export type Database = {
             columns: ["pago_id"]
             isOneToOne: false
             referencedRelation: "pagos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles_temporales: {
+        Row: {
+          aplicado_en: string | null
+          creado_en: string
+          creado_por: string | null
+          desde: string
+          estado: string
+          hasta: string
+          id: number
+          motivo: string
+          revertido_en: string | null
+          rol: Database["public"]["Enums"]["rol_usuario"]
+          rol_anterior: Database["public"]["Enums"]["rol_usuario"] | null
+          usuario_id: string
+        }
+        Insert: {
+          aplicado_en?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          desde: string
+          estado?: string
+          hasta: string
+          id?: never
+          motivo: string
+          revertido_en?: string | null
+          rol?: Database["public"]["Enums"]["rol_usuario"]
+          rol_anterior?: Database["public"]["Enums"]["rol_usuario"] | null
+          usuario_id: string
+        }
+        Update: {
+          aplicado_en?: string | null
+          creado_en?: string
+          creado_por?: string | null
+          desde?: string
+          estado?: string
+          hasta?: string
+          id?: never
+          motivo?: string
+          revertido_en?: string | null
+          rol?: Database["public"]["Enums"]["rol_usuario"]
+          rol_anterior?: Database["public"]["Enums"]["rol_usuario"] | null
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_temporales_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "perfiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1526,6 +1627,8 @@ export type Database = {
         }[]
       }
       responder_encuesta: { Args: { p_envio: number; p_respuestas: Json }; Returns: undefined }
+      programar_rol_temporal: { Args: { p_usuario: string; p_desde: string; p_hasta: string; p_motivo: string }; Returns: number }
+      cancelar_rol_temporal: { Args: { p_id: number }; Returns: undefined }
       registrar_matricula: {
         Args: { p_estudiante: string; p_curso: string; p_metodo: Database["public"]["Enums"]["metodo_pago"]; p_cupon: string; p_monto: number; p_facturacion: Json }
         Returns: { inscripcion_id: string; codigo: string; vence_en: string | null; pago_id: string; monto: number; cupon_id: number | null }[]

@@ -1,11 +1,11 @@
 "use client";
 
-import { CopyIcon, PencilIcon, PlusIcon, UserPlusIcon } from "lucide-react";
+import { CalendarClockIcon, CopyIcon, PencilIcon, PlusIcon, UserPlusIcon } from "lucide-react";
 import { CampoForm, claseControl, DialogoFormulario } from "@/components/dialogo-formulario";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PLAZO_PAGO_HORAS } from "@/config/matricula";
-import { crearCupon, duplicarCurso, editarUsuario, guardarCategoria, invitarUsuario, observarPago } from "./acciones";
+import { crearCupon, duplicarCurso, editarUsuario, guardarCategoria, invitarUsuario, observarPago, programarRolTemporal } from "./acciones";
 
 /** Validar comprobantes · devuelve el pago al estudiante con el motivo, sin cancelar la inscripción. */
 export function DialogoObservarPago({ inscripcionId, codigo }: { inscripcionId: string; codigo: string }) {
@@ -239,6 +239,45 @@ export function DialogoDuplicarCurso({ id, titulo }: { id: string; titulo: strin
           <span className="block text-muted-foreground">Videos, PDF y enlaces de cada módulo. Sin esta opción, los módulos quedan vacíos.</span>
         </span>
       </label>
+    </DialogoFormulario>
+  );
+}
+
+/** HU-51 · Rol de instructor temporal para un estudiante (auxiliar docente). */
+export function DialogoRolTemporal({ id, nombre }: { id: string; nombre: string }) {
+  const p = `rt-${id}`;
+  return (
+    <DialogoFormulario
+      disparador={
+        <>
+          <CalendarClockIcon />
+          <span className="sr-only">Asignar rol temporal a {nombre}</span>
+        </>
+      }
+      varianteDisparador="ghost"
+      tamanoDisparador="icon-sm"
+      claseDisparador="text-muted-foreground"
+      titulo="Rol de instructor temporal"
+      descripcion={`${nombre} tendrá el rol de instructor entre estas fechas y volverá a ser estudiante automáticamente al terminar. Se le notificará cada cambio.`}
+      accion={programarRolTemporal}
+      textoEnviar="Asignar rol temporal"
+    >
+      <input type="hidden" name="id" value={id} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <CampoForm etiqueta="Desde" htmlFor={`${p}-desde`} ayuda="Vacío = desde ahora (hora de Lima)">
+          <Input id={`${p}-desde`} name="desde" type="datetime-local" className="h-10" />
+        </CampoForm>
+        <CampoForm etiqueta="Hasta" htmlFor={`${p}-hasta`}>
+          <Input id={`${p}-hasta`} name="hasta" type="datetime-local" required className="h-10" />
+        </CampoForm>
+      </div>
+      <CampoForm etiqueta="Motivo" htmlFor={`${p}-motivo`}>
+        <Textarea id={`${p}-motivo`} name="motivo" rows={2} required minLength={3} maxLength={300} placeholder="Ej. Auxiliar docente del curso de Excel avanzado, grupo de diciembre." />
+      </CampoForm>
+      <p className="text-xs text-muted-foreground">
+        Mientras dure, usará el portal del instructor. Sus inscripciones se conservan y vuelve a verlas al terminar el periodo. Asígnale los cursos desde
+        «Cursos».
+      </p>
     </DialogoFormulario>
   );
 }

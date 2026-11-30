@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { alternarUsuario, cambiarRol } from "./acciones";
+import { alternarUsuario, cambiarRol, cancelarRolTemporal } from "./acciones";
 
 const ROLES = [
   { v: "estudiante", t: "Estudiante" },
@@ -63,5 +63,29 @@ export function InterruptorUsuario({ id, activo, deshabilitado }: { id: string; 
       </button>
       <span className={cn("text-xs", !activo && "text-muted-foreground")}>{activo ? "Activo" : "Inactivo"}</span>
     </div>
+  );
+}
+
+/** HU-51 · Cancela el rol temporal (si estaba activo, vuelve a estudiante al instante). */
+export function BotonCancelarRolTemporal({ id, activo }: { id: number; activo: boolean }) {
+  const [pendiente, iniciar] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={pendiente}
+      onClick={() => {
+        if (activo && !window.confirm("¿Cancelar el rol temporal? La persona volverá a ser estudiante ahora mismo.")) return;
+        const datos = new FormData();
+        datos.set("id", String(id));
+        iniciar(async () => {
+          const r = await cancelarRolTemporal(datos);
+          if (r.ok) toast.success(r.mensaje);
+          else toast.error(r.mensaje);
+        });
+      }}
+      className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
+    >
+      {pendiente ? "Cancelando…" : "Cancelar"}
+    </button>
   );
 }

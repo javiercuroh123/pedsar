@@ -141,15 +141,7 @@ export function RegistroForm() {
   const [estado, accion, pendiente] = useActionState(registrarse, {});
   const [clave, setClave] = useState("");
   const [acepta, setAcepta] = useState(false);
-  if (estado.ok) {
-    return (
-      <div className="rounded-2xl bg-green-50 p-6 text-center text-green-800 dark:bg-green-500/10 dark:text-green-300" role="status">
-        <MailCheckIcon className="mx-auto size-10" />
-        <p className="mt-3 font-semibold">¡Cuenta creada!</p>
-        <p className="mt-1 text-sm">{estado.mensaje}</p>
-      </div>
-    );
-  }
+  // Si el registro sale bien, la acción lleva a /verificar (HU-44).
   return (
     <>
       <form action={accion} className="space-y-4">

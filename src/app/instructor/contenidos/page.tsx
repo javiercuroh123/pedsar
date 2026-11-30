@@ -5,6 +5,8 @@ import { EncabezadoPagina, EstadoVacio, Pildora } from "@/components/comunes";
 import { SelectorUrl } from "@/components/selector-url";
 import { eliminarContenido, eliminarModulo } from "@/features/academico/acciones-instructor";
 import { listarModulosConContenidos } from "@/features/academico/consultas";
+import { listarPlantillas } from "@/features/academico/consultas-plantillas";
+import { DialogoAplicarPlantilla, DialogoGuardarPlantilla } from "@/features/academico/formularios-plantillas";
 import { elegirCurso, listarCursosDelInstructor } from "@/features/academico/consultas-instructor";
 import { DialogoContenido, DialogoEditarContenido, DialogoEditarModulo, DialogoModulo } from "@/features/academico/formularios-instructor";
 import { listarTemasCurso } from "@/features/comunidad/consultas-foro";
@@ -20,7 +22,7 @@ const TIPO: Record<TipoContenido, { icono: typeof FileTextIcon; clase: string; e
   ENLACE: { icono: LinkIcon, clase: "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300", etiqueta: "Enlace" },
 };
 
-// HU-08 · HU-52 · HU-55 · Contenidos por módulos
+// HU-08 · HU-52 · HU-55 · Contenidos por módulos · HU-53 plantillas
 export default async function InstructorContenidosPage({ searchParams }: PageProps<"/instructor/contenidos">) {
   const usuario = await requireRol("instructor", "administrador");
   const { curso: param } = await searchParams;
@@ -32,6 +34,8 @@ export default async function InstructorContenidosPage({ searchParams }: PagePro
         listarTemasCurso(curso.id, usuario.id, true),
       ])
     : [[], []];
+  // HU-53 · En un curso vacío se ofrece copiar la estructura de una plantilla.
+  const plantillas = curso && modulos.length === 0 ? await listarPlantillas() : [];
 
   return (
     <div className="space-y-6">
@@ -47,6 +51,7 @@ export default async function InstructorContenidosPage({ searchParams }: PagePro
             />
             <DialogoModulo cursoId={curso.id} />
             {modulos.length > 0 && <DialogoContenido cursoId={curso.id} modulos={modulos} />}
+            {modulos.length > 0 && <DialogoGuardarPlantilla cursoId={curso.id} titulo={curso.titulo} />}
           </>
         )}
       </EncabezadoPagina>
@@ -54,8 +59,15 @@ export default async function InstructorContenidosPage({ searchParams }: PagePro
       {!curso ? (
         <EstadoVacio icono={FolderOpenIcon} titulo="No tienes cursos asignados" descripcion="Cuando el administrador te asigne un curso podrás subir sus materiales." />
       ) : modulos.length === 0 ? (
-        <EstadoVacio icono={FolderOpenIcon} titulo="Este curso aún no tiene módulos" descripcion="Crea el primer módulo para empezar a subir materiales.">
-          <DialogoModulo cursoId={curso.id} />
+        <EstadoVacio
+          icono={FolderOpenIcon}
+          titulo="Este curso aún no tiene módulos"
+          descripcion={plantillas.length ? "Crea el primer módulo o copia la estructura de una plantilla." : "Crea el primer módulo para empezar a subir materiales."}
+        >
+          <div className="flex flex-wrap justify-center gap-2">
+            <DialogoModulo cursoId={curso.id} />
+            {plantillas.length > 0 && <DialogoAplicarPlantilla cursoId={curso.id} plantillas={plantillas} />}
+          </div>
         </EstadoVacio>
       ) : (
         <div className="space-y-4">

@@ -16,6 +16,7 @@ import { publicEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { uno } from "@/features/academico/consultas";
+import { copiarEstructura, datosPlantilla, estructuraPlantilla } from "@/features/academico/plantillas-comun";
 import { conciliarPago, confirmarPago, type ResultadoConciliacion } from "@/features/matricula/confirmar-pago";
 import { notificarAdministradores, notificarUsuario as notificar } from "@/features/notificaciones/enviar";
 import { getPasarela } from "@/lib/pagos";
@@ -164,6 +165,57 @@ export async function duplicarCurso(_: EstadoFormulario, formData: FormData): Pr
   revalidatePath("/admin/cursos");
   const detalle = conContenidos ? ` con ${ordenados.length} módulos y ${materiales} contenidos` : ` con ${ordenados.length} módulos, sin contenidos`;
   return { ok: true, mensaje: `Se creó «${titulo}» en borrador${detalle}` };
+}
+
+const cursoDesdePlantillaSchema = z.object({
+  plantillaId: z.coerce.number().int().positive(),
+  titulo: z.string().trim().min(5, "El título debe tener al menos 5 caracteres").max(150, "Hasta 150 caracteres"),
+});
+
+/**
+ * HU-53 · Crea un curso nuevo (en borrador y sin instructor) con los datos
+ * generales, los módulos y los contenidos de una plantilla.
+ */
+export async function crearCursoDesdePlantilla(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  const usuario = await admin();
+  const d = cursoDesdePlantillaSchema.safeParse(Object.fromEntries(formData));
+  if (!d.success) return fallo(d.error);
+  const supabase = await createClient();
+  const { data: plantilla } = await supabase.from("plantillas_curso").select("id, estructura, datos").eq("id", d.data.plantillaId).maybeSingle();
+  if (!plantilla) return { ok: false, mensaje: "La plantilla ya no existe" };
+  const estructura = estructuraPlantilla.safeParse(plantilla.estructura);
+  const datos = datosPlantilla.safeParse(plantilla.datos);
+  if (!estructura.success || !datos.success) return { ok: false, mensaje: "La plantilla está dañada y no se puede usar" };
+
+  // La categoría pudo borrarse después de guardar la plantilla.
+  let categoria = datos.data.categoria_id ?? null;
+  if (categoria) {
+    const { data: cat } = await supabase.from("categorias").select("id").eq("id", categoria).maybeSingle();
+    if (!cat) categoria = null;
+  }
+  const { data: curso, error } = await supabase
+    .from("cursos")
+    .insert({
+      ...datos.data,
+      categoria_id: categoria,
+      titulo: d.data.titulo,
+      slug: await slugUnico(d.data.titulo),
+      modalidad: "VIRTUAL",
+      estado: "BORRADOR",
+      destacado: false,
+    })
+    .select("id")
+    .single();
+  if (error || !curso) return { ok: false, mensaje: "No se pudo crear el curso" };
+  try {
+    const r = await copiarEstructura(supabase, curso.id, estructura.data);
+    await registrarActividad(usuario.id, "CREAR_CURSO_DESDE_PLANTILLA", { plantilla: plantilla.id, curso: curso.id, ...r });
+    revalidatePath("/admin/cursos");
+    return { ok: true, mensaje: `Se creó «${d.data.titulo}» en borrador con ${r.modulos} módulos y ${r.contenidos} contenidos. Asígnale instructor y fechas en «Cursos».` };
+  } catch {
+    revalidatePath("/admin/cursos");
+    return { ok: false, mensaje: "El curso se creó, pero la estructura se copió solo en parte. Revísalo en «Cursos»." };
+  }
 }
 
 export async function eliminarCurso(formData: FormData): Promise<EstadoFormulario> {
@@ -598,8 +650,67 @@ export async function cambiarRol(formData: FormData) {
   if (id === usuario.id) return; // evita quitarse el rol de administrador por error
   const supabase = await createClient();
   await supabase.from("perfiles").update({ rol }).eq("id", id);
+  // HU-51 · El cambio manual manda: se cancela el rol temporal vigente sin revertirlo.
+  await supabase.from("roles_temporales").update({ estado: "CANCELADO" }).eq("usuario_id", id).in("estado", ["PROGRAMADO", "ACTIVO"]);
   await registrarActividad(usuario.id, "CAMBIAR_ROL", { usuario: id, rol });
   revalidatePath("/admin/usuarios");
+}
+
+/** «2026-12-01T08:00» (datetime-local, hora de Lima) → ISO con zona. */
+const fechaHoraLima = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Fecha y hora no válidas")
+  .transform((v) => new Date(`${v}:00-05:00`).toISOString());
+
+const rolTemporalSchema = z
+  .object({
+    id: z.uuid(),
+    desde: z.union([z.literal(""), fechaHoraLima]).optional(),
+    hasta: fechaHoraLima,
+    motivo: z.string().trim().min(3, "Escribe el motivo (mínimo 3 caracteres)").max(300, "Hasta 300 caracteres"),
+  })
+  .refine((d) => new Date(d.hasta) > (d.desde ? new Date(d.desde) : new Date()), {
+    path: ["hasta"],
+    message: "El fin debe ser posterior al inicio y a la fecha actual",
+  });
+
+/**
+ * HU-51 · Asigna a un estudiante el rol de instructor entre dos fechas. Sin
+ * «desde» empieza ahora. pg_cron lo aplica y lo revierte; la BD notifica.
+ */
+export async function programarRolTemporal(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  const usuario = await admin();
+  const d = rolTemporalSchema.safeParse(Object.fromEntries(formData));
+  if (!d.success) return fallo(d.error);
+  const desde = d.data.desde || new Date().toISOString();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("programar_rol_temporal", {
+    p_usuario: d.data.id,
+    p_desde: desde,
+    p_hasta: d.data.hasta,
+    p_motivo: d.data.motivo,
+  });
+  if (error?.code === "23505") return { ok: false, mensaje: "Este usuario ya tiene un rol temporal vigente. Cancélalo antes de asignar otro." };
+  if (error?.code === "23514") return { ok: false, mensaje: error.message };
+  if (error) return { ok: false, mensaje: "No se pudo asignar el rol temporal" };
+  await registrarActividad(usuario.id, "ASIGNAR_ROL_TEMPORAL", { usuario: d.data.id, desde, hasta: d.data.hasta });
+  revalidatePath("/admin/usuarios");
+  return {
+    ok: true,
+    mensaje: new Date(desde) > new Date() ? `Rol temporal programado desde el ${formatearFechaHora(desde)}` : `Rol de instructor activo hasta el ${formatearFechaHora(d.data.hasta)}`,
+  };
+}
+
+/** HU-51 · Cancela un rol temporal; si estaba activo, devuelve el rol anterior al instante. */
+export async function cancelarRolTemporal(formData: FormData): Promise<EstadoFormulario> {
+  const usuario = await admin();
+  const id = z.coerce.number().int().positive().parse(formData.get("id"));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancelar_rol_temporal", { p_id: id });
+  if (error) return { ok: false, mensaje: error.code === "P0002" ? "El rol temporal ya no está vigente" : "No se pudo cancelar el rol temporal" };
+  await registrarActividad(usuario.id, "CANCELAR_ROL_TEMPORAL", { rol_temporal: id });
+  revalidatePath("/admin/usuarios");
+  return { ok: true, mensaje: "Rol temporal cancelado" };
 }
 
 export async function alternarUsuario(formData: FormData) {

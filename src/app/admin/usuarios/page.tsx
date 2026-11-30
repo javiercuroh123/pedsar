@@ -3,11 +3,11 @@ import Form from "next/form";
 import { SearchIcon, UsersIcon } from "lucide-react";
 import { AvatarIniciales, EncabezadoPagina, EstadoVacio, PanelTabla, PestanasEnlace, Pildora, tabla, type ColorPildora } from "@/components/comunes";
 import { Input } from "@/components/ui/input";
-import { InterruptorUsuario, SelectorRol } from "@/features/administracion/controles-usuario";
-import { DialogoEditarUsuario, DialogoUsuario, type UsuarioEditable } from "@/features/administracion/dialogos";
+import { BotonCancelarRolTemporal, InterruptorUsuario, SelectorRol } from "@/features/administracion/controles-usuario";
+import { DialogoEditarUsuario, DialogoRolTemporal, DialogoUsuario, type UsuarioEditable } from "@/features/administracion/dialogos";
 import { requireRol } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatearFecha, nombreCompleto } from "@/lib/formato";
+import { formatearFecha, formatearFechaHora, nombreCompleto } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { Constants } from "@/types/database";
 
@@ -31,7 +31,7 @@ const PERMISOS: [string, string, string, string][] = [
 ];
 const COLOR_PERMISO = (x: string): ColorPildora => (x === "Gestionar" || x === "Emitir" ? "indigo" : x === "—" ? "gris" : "turquesa");
 
-// HU-03 · HU-34 · HU-53 · Usuarios, roles y permisos
+// HU-03 · HU-34 · HU-51 · Usuarios, roles (también temporales) y permisos
 export default async function AdminUsuariosPage({ searchParams }: PageProps<"/admin/usuarios">) {
   const actual = await requireRol("administrador");
   const { rol, q } = await searchParams;
@@ -40,7 +40,7 @@ export default async function AdminUsuariosPage({ searchParams }: PageProps<"/ad
   const texto = typeof q === "string" ? q.replace(/[,()*%]/g, " ").trim() : "";
   const supabase = await createClient();
 
-  const [{ data }, { data: todos }] = await Promise.all([
+  const [{ data }, { data: todos }, { data: temporales }] = await Promise.all([
     (() => {
       let c = supabase.from("perfiles").select("id, nombres, apellidos, correo, rol, estado, fecha_registro, avatar_url, especialidad, telefono, documento, biografia, certificaciones").order("fecha_registro", { ascending: false }).limit(300);
       if (pestana !== "todos") c = c.eq("rol", pestana);
@@ -48,7 +48,10 @@ export default async function AdminUsuariosPage({ searchParams }: PageProps<"/ad
       return c;
     })(),
     supabase.from("perfiles").select("rol"),
+    // HU-51 · Roles temporales vigentes (sin la migración, simplemente no hay).
+    supabase.from("roles_temporales").select("id, usuario_id, estado, desde, hasta").in("estado", ["PROGRAMADO", "ACTIVO"]),
   ]);
+  const temporalDe = new Map((temporales ?? []).map((t) => [t.usuario_id, t]));
   const usuarios = (data ?? []) as (UsuarioEditable & {
     estado: boolean;
     fecha_registro: string;
@@ -99,6 +102,7 @@ export default async function AdminUsuariosPage({ searchParams }: PageProps<"/ad
               {usuarios.map((u) => {
                 const nombre = nombreCompleto(u) || u.correo;
                 const yo = u.id === actual.id;
+                const temporal = temporalDe.get(u.id);
                 return (
                   <tr key={u.id} className={tabla.tr}>
                     <td className={tabla.td}>
@@ -116,13 +120,28 @@ export default async function AdminUsuariosPage({ searchParams }: PageProps<"/ad
                       </div>
                     </td>
                     <td className={tabla.td}>
-                      <SelectorRol id={u.id} rol={u.rol} nombre={nombre} deshabilitado={yo} />
+                      {/* La key remonta el select cuando el rol cambia fuera de él (HU-51, rol temporal). */}
+                      <SelectorRol key={u.rol} id={u.id} rol={u.rol} nombre={nombre} deshabilitado={yo} />
+                      {temporal && (
+                        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                          <Pildora color={temporal.estado === "ACTIVO" ? "turquesa" : "gris"}>
+                            {temporal.estado === "ACTIVO" ? "Temporal" : "Programado"}
+                          </Pildora>
+                          <span>
+                            {temporal.estado === "ACTIVO"
+                              ? `Instructor hasta el ${formatearFechaHora(temporal.hasta)}`
+                              : `Instructor del ${formatearFechaHora(temporal.desde)} al ${formatearFechaHora(temporal.hasta)}`}
+                          </span>
+                          <BotonCancelarRolTemporal id={temporal.id} activo={temporal.estado === "ACTIVO"} />
+                        </p>
+                      )}
                     </td>
                     <td className={tabla.td}>
                       <InterruptorUsuario id={u.id} activo={u.estado} deshabilitado={yo} />
                     </td>
                     <td className={cn(tabla.td, "text-muted-foreground")}>{formatearFecha(u.fecha_registro)}</td>
-                    <td className={cn(tabla.td, "text-right")}>
+                    <td className={cn(tabla.td, "text-right whitespace-nowrap")}>
+                      {u.rol === "estudiante" && u.estado && !temporal && !yo && <DialogoRolTemporal id={u.id} nombre={nombre} />}
                       <DialogoEditarUsuario usuario={u} />
                     </td>
                   </tr>

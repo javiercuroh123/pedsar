@@ -244,6 +244,11 @@ otp_expiry = 86400
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# HU-44 · Código de 6 dígitos (y enlace) en el correo de confirmación del registro.
+[auth.email.template.confirmation]
+subject = "Tu código para activar tu cuenta PEDSAR"
+content_path = "./supabase/templates/confirmacion.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

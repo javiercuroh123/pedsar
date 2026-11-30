@@ -17,8 +17,21 @@ import {
   recuperarSchema,
   registroSchema,
   terminosSchema,
+  verificarCodigoSchema,
+  COOKIE_VERIFICAR,
   type EstadoFormulario,
 } from "./esquemas";
+
+/** HU-44 · Guarda (o borra, con null) el correo pendiente de verificar. */
+async function recordarCorreoPorVerificar(correo: string | null) {
+  (await cookies()).set(COOKIE_VERIFICAR, correo ?? "", {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: correo ? 60 * 60 * 24 : 0,
+  });
+}
 
 const errores = (e: z.ZodError) => z.flattenError(e).fieldErrors as EstadoFormulario["errores"];
 
@@ -53,8 +66,11 @@ export async function iniciarSesion(_: EstadoFormulario, formData: FormData): Pr
     password: datos.data.contrasena,
   });
   // Supabase solo responde email_not_confirmed si la contraseña es correcta: no revela qué correos existen.
-  if (error?.code === "email_not_confirmed")
-    return { mensaje: "Aún no confirmas tu correo. Abre el enlace que te enviamos para activar tu cuenta." };
+  // HU-44 · Lo lleva a escribir el código (o pedir otro) con el correo ya escrito.
+  if (error?.code === "email_not_confirmed") {
+    await recordarCorreoPorVerificar(datos.data.correo);
+    redirect("/verificar-correo?pendiente=1");
+  }
   if (error) return { mensaje: "Correo o contraseña incorrectos" };
 
   const { data: perfil } = await supabase.from("perfiles").select("rol").eq("id", data.user.id).single();
@@ -99,7 +115,7 @@ export async function aceptarTerminos(_: EstadoFormulario, formData: FormData): 
   redirect(destinoSeguro(formData.get("next")) ?? INICIO_POR_ROL[usuario.rol]);
 }
 
-// HU-01 · Registro de usuarios (+ HU-46 verificación por correo)
+// HU-01 · Registro de usuarios (+ HU-44 verificación por correo con código de 6 dígitos)
 export async function registrarse(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
   const datos = registroSchema.safeParse(Object.fromEntries(formData));
   if (!datos.success) return { errores: errores(datos.error) };
@@ -120,7 +136,48 @@ export async function registrarse(_: EstadoFormulario, formData: FormData): Prom
   });
   if (error) return { mensaje: error.message };
 
-  return { ok: true, mensaje: "Te enviamos un correo para verificar tu cuenta." };
+  await recordarCorreoPorVerificar(datos.data.correo);
+  redirect("/verificar-correo");
+}
+
+/** Errores de Supabase Auth por límite de envíos o de intentos. */
+const esLimite = (error: { code?: string; status?: number }) =>
+  error.status === 429 || /rate_limit/.test(error.code ?? "");
+
+// HU-44 · Activa la cuenta con el código de 6 dígitos del correo y abre la sesión.
+export async function verificarCodigo(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  const datos = verificarCodigoSchema.safeParse(Object.fromEntries(formData));
+  if (!datos.success) return { errores: errores(datos.error) };
+
+  await marcarRecordar(true);
+  const supabase = await createClient({ recordar: true });
+  const { data, error } = await supabase.auth.verifyOtp({ email: datos.data.correo, token: datos.data.codigo, type: "email" });
+  if (error && esLimite(error)) return { mensaje: "Demasiados intentos. Espera un momento antes de volver a probar." };
+  if (error || !data.user) return { mensaje: "El código no es válido o ya venció. Revísalo o pide uno nuevo." };
+
+  await recordarCorreoPorVerificar(null);
+  const { data: perfil } = await supabase.from("perfiles").select("rol").eq("id", data.user.id).single();
+  // Abre la sesión: se audita como inicio (el trigger aplica el límite de sesiones).
+  await registrarActividad(data.user.id, "INICIO_SESION", { verificacion: "codigo" });
+  redirect(INICIO_POR_ROL[(perfil?.rol as Rol) ?? "estudiante"]);
+}
+
+// HU-44 · Reenvía el correo de verificación (con un código nuevo).
+export async function reenviarCodigo(_: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  const datos = recuperarSchema.safeParse({ correo: formData.get("correo") });
+  if (!datos.success) return { errores: errores(datos.error) };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: datos.data.correo,
+    options: { emailRedirectTo: `${publicEnv.NEXT_PUBLIC_SITE_URL}/auth/confirm` },
+  });
+  if (error && esLimite(error)) return { mensaje: "Ya te enviamos un código hace poco. Espera un minuto antes de pedir otro." };
+
+  await recordarCorreoPorVerificar(datos.data.correo);
+  // Mismo mensaje exista o no la cuenta (no revelar correos registrados).
+  return { ok: true, mensaje: "Si la cuenta está pendiente de verificación, te enviamos un código nuevo." };
 }
 
 // HU-13 · Restablecimiento de contraseña

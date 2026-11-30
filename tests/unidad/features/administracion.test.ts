@@ -5,6 +5,7 @@ import {
   alternarUsuario,
   cambiarEstadoCurso,
   cambiarRol,
+  cancelarRolTemporal,
   crearCupon,
   duplicarCurso,
   eliminarCategoria,
@@ -15,6 +16,7 @@ import {
   guardarCurso,
   invitarUsuario,
   observarPago,
+  programarRolTemporal,
   resolverPago,
   resolverReembolso,
   verificarPagoEnCulqi,
@@ -510,6 +512,52 @@ describe("usuarios y roles (HU-03 · HU-34)", () => {
     await alternarUsuario(formulario({ id: UUID.instructor, estado: "true" }));
     expect(entorno.servidor.de("perfiles", "update").map((c) => c.valores)).toEqual([{ rol: "instructor" }, { estado: false }, { estado: true }]);
     expect(auditadas()).toEqual(["CAMBIAR_ROL", "DESACTIVAR_USUARIO", "ACTIVAR_USUARIO"]);
+  });
+
+  it("HU-51 · el cambio manual de rol cancela el rol temporal vigente", async () => {
+    conSesion("administrador");
+    await cambiarRol(formulario({ id: UUID.estudiante, rol: "instructor" }));
+    const [cancelacion] = entorno.servidor.de("roles_temporales", "update");
+    expect(cancelacion.valores).toEqual({ estado: "CANCELADO" });
+  });
+
+  it("HU-51 · asigna un rol temporal con fechas en hora de Lima y lo cancela", async () => {
+    conSesion("administrador");
+    const datos = { id: UUID.estudiante, desde: "2099-12-01T08:00", hasta: "2099-12-15T18:30", motivo: "Auxiliar de Excel" };
+    await expect(programarRolTemporal({}, formulario({ ...datos, motivo: "x" }))).resolves.toEqual({ ok: false, mensaje: "Escribe el motivo (mínimo 3 caracteres)" });
+    await expect(programarRolTemporal({}, formulario({ ...datos, hasta: "2099-11-30T08:00" }))).resolves.toEqual({
+      ok: false,
+      mensaje: "El fin debe ser posterior al inicio y a la fecha actual",
+    });
+
+    responder({ "rpc:programar_rol_temporal": { data: 7 } });
+    await expect(programarRolTemporal({}, formulario(datos))).resolves.toMatchObject({ ok: true, mensaje: expect.stringContaining("Rol temporal programado desde el") });
+    expect(entorno.servidor.de("rpc:programar_rol_temporal")[0].valores).toEqual({
+      p_usuario: UUID.estudiante,
+      p_desde: "2099-12-01T13:00:00.000Z",
+      p_hasta: "2099-12-15T23:30:00.000Z",
+      p_motivo: "Auxiliar de Excel",
+    });
+    expect(auditadas()).toEqual(["ASIGNAR_ROL_TEMPORAL"]);
+
+    // Sin «desde» empieza ahora.
+    responder({ "rpc:programar_rol_temporal": { data: 8 } });
+    await expect(programarRolTemporal({}, formulario({ ...datos, desde: "" }))).resolves.toMatchObject({ ok: true, mensaje: expect.stringContaining("Rol de instructor activo hasta el") });
+
+    responder({ "rpc:programar_rol_temporal": { error: { message: "duplicate", code: "23505" } } });
+    await expect(programarRolTemporal({}, formulario(datos))).resolves.toEqual({
+      ok: false,
+      mensaje: "Este usuario ya tiene un rol temporal vigente. Cancélalo antes de asignar otro.",
+    });
+    responder({ "rpc:programar_rol_temporal": { error: { message: "Solo se asigna a estudiantes activos", code: "23514" } } });
+    await expect(programarRolTemporal({}, formulario(datos))).resolves.toEqual({ ok: false, mensaje: "Solo se asigna a estudiantes activos" });
+
+    responder({ "rpc:cancelar_rol_temporal": { data: null } });
+    await expect(cancelarRolTemporal(formulario({ id: "7" }))).resolves.toEqual({ ok: true, mensaje: "Rol temporal cancelado" });
+    expect(entorno.servidor.de("rpc:cancelar_rol_temporal")[0].valores).toEqual({ p_id: 7 });
+    expect(auditadas()).toEqual(["CANCELAR_ROL_TEMPORAL"]);
+    responder({ "rpc:cancelar_rol_temporal": { error: { message: "no vigente", code: "P0002" } } });
+    await expect(cancelarRolTemporal(formulario({ id: "7" }))).resolves.toEqual({ ok: false, mensaje: "El rol temporal ya no está vigente" });
   });
 
   it("HU-03 · edita los datos de un usuario; especialidad y biografía solo del personal", async () => {

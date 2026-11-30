@@ -3,6 +3,7 @@ import type { Rol } from "@/types/dominio";
 /** Nombre del ícono de lucide que se muestra junto al enlace (se resuelve en PanelNav). */
 export type IconoNav =
   | "inicio"
+  | "plantillas"
   | "cursos"
   | "evaluaciones"
   | "pagos"
@@ -72,6 +73,7 @@ export const NAV_POR_ROL: Record<Rol, GrupoNav[]> = {
       items: [
         { titulo: "Inicio", href: "/instructor", icono: "inicio" },
         { titulo: "Contenidos", href: "/instructor/contenidos", icono: "contenidos" },
+        { titulo: "Plantillas", href: "/instructor/plantillas", icono: "plantillas" },
         { titulo: "Sesiones y horarios", href: "/instructor/sesiones", icono: "sesiones" },
         { titulo: "Asistencia", href: "/instructor/asistencia", icono: "asistencia" },
         { titulo: "Evaluaciones", href: "/instructor/evaluaciones", icono: "evaluaciones" },
@@ -93,6 +95,7 @@ export const NAV_POR_ROL: Record<Rol, GrupoNav[]> = {
       titulo: "Académico",
       items: [
         { titulo: "Cursos", href: "/admin/cursos", icono: "cursos" },
+        { titulo: "Plantillas", href: "/admin/plantillas", icono: "plantillas" },
         { titulo: "Categorías", href: "/admin/categorias", icono: "categorias" },
         { titulo: "Certificados", href: "/admin/certificados", icono: "certificados" },
         { titulo: "Reseñas", href: "/admin/resenas", icono: "resenas" },

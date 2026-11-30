@@ -11,8 +11,10 @@ import {
   cerrarSesion,
   iniciarConGoogle,
   iniciarSesion,
+  reenviarCodigo,
   registrarse,
   solicitarRecuperacion,
+  verificarCodigo,
 } from "@/features/usuarios/acciones";
 import { actualizarPerfil } from "@/features/usuarios/acciones-perfil";
 import { conSesion, ejecutarTareas, entorno, formulario, Redireccion, responder, UUID } from "../../apoyo/entorno";
@@ -28,9 +30,13 @@ describe("inicio de sesión (HU-02)", () => {
     await expect(iniciarSesion({}, formulario({ correo: "ana@pedsar.test", contrasena: "mala" }))).resolves.toEqual({ mensaje: "Correo o contraseña incorrectos" });
     // Un correo sin confirmar no es una contraseña equivocada.
     entorno.servidor.cliente.auth.signInWithPassword.mockResolvedValueOnce({ data: { user: null }, error: { message: "Email not confirmed", code: "email_not_confirmed" } } as never);
-    await expect(iniciarSesion({}, formulario({ correo: "ana@pedsar.test", contrasena: "Clave123" }))).resolves.toEqual({
-      mensaje: "Aún no confirmas tu correo. Abre el enlace que te enviamos para activar tu cuenta.",
-    });
+    // HU-44 · lo lleva a escribir el código, con el correo en una cookie (no en la URL).
+    const set = vi.fn();
+    vi.mocked(cookies).mockResolvedValue({ getAll: () => [], set } as never);
+    await expect(iniciarSesion({}, formulario({ correo: "ana@pedsar.test", contrasena: "Clave123" }))).rejects.toEqual(new Redireccion("/verificar-correo?pendiente=1"));
+    expect(set).toHaveBeenCalledWith("pedsar-verificar", "ana@pedsar.test", expect.objectContaining({ httpOnly: true, maxAge: 86400 }));
+    vi.mocked(cookies).mockReset();
+    vi.mocked(cookies).mockImplementation(async () => ({ getAll: () => [], set: vi.fn() }) as never);
   });
 
   it("lleva a cada rol a su panel, o al destino interno pedido", async () => {
@@ -130,7 +136,7 @@ describe("registro y contraseñas (HU-01 · HU-13)", () => {
   });
 
   it("registra con verificación por correo y evidencia de privacidad (HU-49)", async () => {
-    await expect(registrarse({}, formulario(registro))).resolves.toEqual({ ok: true, mensaje: "Te enviamos un correo para verificar tu cuenta." });
+    await expect(registrarse({}, formulario(registro))).rejects.toEqual(new Redireccion("/verificar-correo"));
     expect(entorno.servidor.cliente.auth.signUp).toHaveBeenCalledWith({
       email: "ana@pedsar.test",
       password: "Segura123",
@@ -146,6 +152,48 @@ describe("registro y contraseñas (HU-01 · HU-13)", () => {
     });
     entorno.servidor.cliente.auth.signUp.mockResolvedValueOnce({ data: { user: null }, error: { message: "User already registered" } } as never);
     await expect(registrarse({}, formulario(registro))).resolves.toEqual({ mensaje: "User already registered" });
+  });
+
+  it("verifica la cuenta con el código de 6 dígitos y abre la sesión (HU-44)", async () => {
+    const r = await verificarCodigo({}, formulario({ correo: "ana@pedsar.test", codigo: "12a45" }));
+    expect(r.errores?.codigo).toEqual(["El código tiene 6 dígitos"]);
+
+    const set = vi.fn();
+    vi.mocked(cookies).mockResolvedValue({ getAll: () => [], set } as never);
+    responder({ perfiles: { data: { rol: "estudiante" } } });
+    // Se aceptan espacios al pegar el código («123 456»).
+    await expect(verificarCodigo({}, formulario({ correo: "ana@pedsar.test", codigo: "123 456" }))).rejects.toEqual(new Redireccion("/estudiante"));
+    expect(entorno.servidor.cliente.auth.verifyOtp).toHaveBeenCalledWith({ email: "ana@pedsar.test", token: "123456", type: "email" });
+    expect(set).toHaveBeenCalledWith("pedsar-verificar", "", expect.objectContaining({ maxAge: 0 }));
+    expect(entorno.admin.de("registro_actividad")[0].valores).toMatchObject({ usuario_id: "usuario", accion: "INICIO_SESION" });
+    vi.mocked(cookies).mockReset();
+    vi.mocked(cookies).mockImplementation(async () => ({ getAll: () => [], set: vi.fn() }) as never);
+
+    entorno.servidor.cliente.auth.verifyOtp.mockResolvedValueOnce({ data: { user: null }, error: { message: "Token has expired or is invalid", code: "otp_expired", status: 403 } } as never);
+    await expect(verificarCodigo({}, formulario({ correo: "ana@pedsar.test", codigo: "000000" }))).resolves.toEqual({
+      mensaje: "El código no es válido o ya venció. Revísalo o pide uno nuevo.",
+    });
+    entorno.servidor.cliente.auth.verifyOtp.mockResolvedValueOnce({ data: { user: null }, error: { message: "Too many", code: "over_request_rate_limit", status: 429 } } as never);
+    await expect(verificarCodigo({}, formulario({ correo: "ana@pedsar.test", codigo: "000000" }))).resolves.toEqual({
+      mensaje: "Demasiados intentos. Espera un momento antes de volver a probar.",
+    });
+  });
+
+  it("reenvía el código sin revelar si la cuenta existe (HU-44)", async () => {
+    await expect(reenviarCodigo({}, formulario({ correo: "x" }))).resolves.toEqual({ errores: { correo: ["Correo no válido"] } });
+    await expect(reenviarCodigo({}, formulario({ correo: "ana@pedsar.test", codigo: "" }))).resolves.toEqual({
+      ok: true,
+      mensaje: "Si la cuenta está pendiente de verificación, te enviamos un código nuevo.",
+    });
+    expect(entorno.servidor.cliente.auth.resend).toHaveBeenCalledWith({
+      type: "signup",
+      email: "ana@pedsar.test",
+      options: { emailRedirectTo: "https://pedsar.test/auth/confirm" },
+    });
+    entorno.servidor.cliente.auth.resend.mockResolvedValueOnce({ data: {}, error: { message: "rate", code: "over_email_send_rate_limit", status: 429 } } as never);
+    await expect(reenviarCodigo({}, formulario({ correo: "ana@pedsar.test" }))).resolves.toEqual({
+      mensaje: "Ya te enviamos un código hace poco. Espera un minuto antes de pedir otro.",
+    });
   });
 
   it("recupera y cambia la contraseña", async () => {
