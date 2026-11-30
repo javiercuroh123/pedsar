@@ -143,6 +143,7 @@ export default async function AdminReportesPage({ searchParams }: PageProps<"/ad
               <thead className={tabla.thead}>
                 <tr>
                   <th className={tabla.th}>Mes</th>
+                  <th className={cn(tabla.th, "text-right")}>Usuarios nuevos</th>
                   <th className={cn(tabla.th, "text-right")}>Inscripciones</th>
                   <th className={cn(tabla.th, "text-right")}>Confirmadas</th>
                   <th className={cn(tabla.th, "text-right")}>Ingresos</th>
@@ -152,6 +153,7 @@ export default async function AdminReportesPage({ searchParams }: PageProps<"/ad
                 {r.porMes.map((m) => (
                   <tr key={m.mes} className={tabla.tr}>
                     <td className={cn(tabla.td, "font-medium capitalize")}>{etiquetaMes(m.mes)}</td>
+                    <td className={cn(tabla.td, "text-right font-mono")}>{m.usuariosNuevos}</td>
                     <td className={cn(tabla.td, "text-right font-mono")}>{m.inscritos}</td>
                     <td className={cn(tabla.td, "text-right font-mono")}>{m.confirmados}</td>
                     <td className={cn(tabla.td, "text-right tabular-nums")}>{formatearSoles(m.ingresos)}</td>

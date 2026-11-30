@@ -79,7 +79,7 @@ describe("«Recordar sesión» (HU-02)", () => {
     await expect(iniciarConGoogle(formulario({}))).rejects.toBeInstanceOf(Redireccion);
     expect(google).toHaveBeenCalledWith("pedsar-recordar", "", expect.objectContaining({ maxAge: 0 }));
     const salir = conCookies();
-    await expect(cerrarSesion()).rejects.toEqual(new Redireccion("/login"));
+    await expect(cerrarSesion()).rejects.toEqual(new Redireccion("/"));
     expect(salir).toHaveBeenCalledWith("pedsar-recordar", "", expect.objectContaining({ maxAge: 0 }));
   });
 });
@@ -208,11 +208,11 @@ describe("registro y contraseñas (HU-01 · HU-13)", () => {
   });
 
   it("cierra la sesión y audita el evento si había usuario autenticado (HU-14 · HU-61)", async () => {
-    await expect(cerrarSesion()).rejects.toEqual(new Redireccion("/login"));
+    await expect(cerrarSesion()).rejects.toEqual(new Redireccion("/"));
     expect(entorno.servidor.cliente.auth.signOut).toHaveBeenCalled();
 
     conSesion("estudiante");
-    await expect(cerrarSesion()).rejects.toEqual(new Redireccion("/login"));
+    await expect(cerrarSesion()).rejects.toEqual(new Redireccion("/"));
     expect(entorno.admin.de("registro_actividad")[0].valores).toMatchObject({
       usuario_id: UUID.estudiante,
       accion: "CIERRE_SESION",

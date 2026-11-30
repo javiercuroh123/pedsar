@@ -34,8 +34,13 @@ export default async function AdminCategoriasPage() {
             const padre = categorias.find((p) => p.id === c.padre_id);
             return (
               <div key={c.id} className={cn("elevar flex items-start gap-4 rounded-2xl border bg-card p-5 shadow-xs", !activa && "opacity-60")}>
-                <span className={cn("grid size-12 shrink-0 place-items-center rounded-xl bg-linear-to-br text-brand-100 shadow-sm", degradadoCategoria(c.slug))}>
-                  <IconoCategoria slug={c.slug} className="size-5.5" />
+                <span className={cn("grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-linear-to-br text-brand-100 shadow-sm", degradadoCategoria(c.slug))}>
+                  {c.imagen_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={c.imagen_url} alt="" className="size-full object-cover" />
+                  ) : (
+                    <IconoCategoria slug={c.slug} className="size-5.5" />
+                  )}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">

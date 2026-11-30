@@ -32,8 +32,9 @@ export default async function AdminPage() {
   hace12.setUTCMonth(hace12.getUTCMonth() - 11);
   const desde = `${hace12.toISOString().slice(0, 7)}-01T00:00:00-05:00`;
 
-  const [usuarios, usuariosMes, inscripciones, pagos, certificados, cursos, pendientes, mejorEvaluados] = await Promise.all([
+  const [usuarios, usuariosActivos, usuariosMes, inscripciones, pagos, certificados, cursos, pendientes, mejorEvaluados] = await Promise.all([
     supabase.from("perfiles").select("id", { head: true, count: "exact" }),
+    supabase.from("perfiles").select("id", { head: true, count: "exact" }).eq("estado", true),
     supabase.from("perfiles").select("id", { head: true, count: "exact" }).gte("fecha_registro", inicioMes),
     supabase.from("inscripciones").select("id, curso_id, estado, fecha_inscripcion").neq("estado", "CANCELADA").gte("fecha_inscripcion", desde),
     supabase.from("pagos").select("monto, fecha_pago").eq("estado", "APROBADO"),
@@ -84,7 +85,13 @@ export default async function AdminPage() {
       </EncabezadoPagina>
 
       <div className="escalonado grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <TarjetaKpi etiqueta="Usuarios registrados" valor={(usuarios.count ?? 0).toLocaleString("es-PE")} icono={UsersIcon} tono="indigo" detalle={`+${usuariosMes.count ?? 0} este mes`} />
+        <TarjetaKpi
+          etiqueta="Usuarios registrados"
+          valor={(usuarios.count ?? 0).toLocaleString("es-PE")}
+          icono={UsersIcon}
+          tono="indigo"
+          detalle={`${(usuariosActivos.count ?? 0).toLocaleString("es-PE")} activos · +${usuariosMes.count ?? 0} este mes`}
+        />
         <TarjetaKpi etiqueta="Inscripciones (12 meses)" valor={filasIns.length.toLocaleString("es-PE")} icono={ClipboardListIcon} tono="coral" detalle={`${insMes} este mes`} />
         <TarjetaKpi etiqueta="Ingresos registrados" valor={formatearSoles(ingresos)} icono={WalletIcon} tono="turquesa" detalle={`${formatearSoles(ingresosMes)} este mes`} />
         <TarjetaKpi etiqueta="Certificados emitidos" valor={certificados.count ?? 0} icono={AwardIcon} tono="ambar" detalle={<Link href="/admin/certificados" className="hover:text-primary">Emitir pendientes →</Link>} />

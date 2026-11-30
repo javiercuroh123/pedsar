@@ -95,12 +95,13 @@ export async function reporteAExcel(r: ReporteGeneral): Promise<Buffer> {
       subtitulo,
       columnas: [
         { titulo: "Mes", ancho: 14 },
+        { titulo: "Usuarios nuevos", ancho: 16, formato: "entero" },
         { titulo: "Inscripciones", ancho: 14, formato: "entero" },
         { titulo: "Confirmadas", ancho: 13, formato: "entero" },
         { titulo: "Ingresos", ancho: 16, formato: "soles" },
       ],
-      filas: r.porMes.map((m) => [etiquetaMes(m.mes), m.inscritos, m.confirmados, m.ingresos]),
-      totales: ["Total", t.inscritos, t.confirmados, t.ingresos],
+      filas: r.porMes.map((m) => [etiquetaMes(m.mes), m.usuariosNuevos, m.inscritos, m.confirmados, m.ingresos]),
+      totales: ["Total", r.usuarios.nuevos, t.inscritos, t.confirmados, t.ingresos],
     }),
   ]);
 }
@@ -159,12 +160,13 @@ export function reporteAPdf(r: ReporteGeneral): Promise<Uint8Array> {
         titulo: "Evolución mensual",
         columnas: [
           { titulo: "Mes", ancho: 3 },
+          { titulo: "Usuarios nuevos", ancho: 2, alinear: "derecha" },
           { titulo: "Inscripciones", ancho: 2, alinear: "derecha" },
           { titulo: "Confirmadas", ancho: 2, alinear: "derecha" },
           { titulo: "Ingresos", ancho: 2, alinear: "derecha" },
         ],
-        filas: r.porMes.map((m) => [etiquetaMes(m.mes), String(m.inscritos), String(m.confirmados), formatearSoles(m.ingresos)]),
-        totales: ["Total", String(t.inscritos), String(t.confirmados), formatearSoles(t.ingresos)],
+        filas: r.porMes.map((m) => [etiquetaMes(m.mes), String(m.usuariosNuevos), String(m.inscritos), String(m.confirmados), formatearSoles(m.ingresos)]),
+        totales: ["Total", String(r.usuarios.nuevos), String(t.inscritos), String(t.confirmados), formatearSoles(t.ingresos)],
         vacio: "No hubo inscripciones en el periodo.",
       },
     ],

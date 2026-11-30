@@ -235,11 +235,16 @@ export default async function InicioPage() {
                 >
                   <span
                     className={cn(
-                      "grid size-12 shrink-0 place-items-center rounded-lg bg-linear-to-br text-brand-100 shadow-sm transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105",
+                      "grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-linear-to-br text-brand-100 shadow-sm transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105",
                       degradadoCategoria(c.slug),
                     )}
                   >
-                    <IconoCategoria slug={c.slug} className="size-5.5" />
+                    {c.imagen_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.imagen_url} alt="" className="size-full object-cover" />
+                    ) : (
+                      <IconoCategoria slug={c.slug} className="size-5.5" />
+                    )}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{c.nombre}</p>

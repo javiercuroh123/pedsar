@@ -239,7 +239,7 @@ export async function listarCategorias(): Promise<Categoria[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("categorias")
-    .select("id, nombre, slug, descripcion, padre_id")
+    .select("id, nombre, slug, descripcion, padre_id, imagen_url")
     .eq("activa", true)
     .order("nombre");
   return (data ?? []) as Categoria[];

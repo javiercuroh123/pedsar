@@ -34,7 +34,10 @@ describe("reporte general del administrador (RF-10 · HU-20)", () => {
           inscripcion("c2", "CONFIRMADA", "2026-09-12T10:00:00-05:00", { monto: "300.00", metodo: "YAPE", estado: "APROBADO" }),
         ],
       },
-      perfiles: (c) => ({ count: c.filtros.length === 0 ? 50 : c.filtros.some((f) => f[1] === "rol" && f[2] === "instructor") ? 3 : 10 }),
+      perfiles: (c) =>
+        c.columnas === "fecha_registro"
+          ? { data: [{ fecha_registro: "2026-08-31T23:45:00-05:00" }, { fecha_registro: "2026-09-05T10:00:00-05:00" }, { fecha_registro: "2026-09-20T18:00:00-05:00" }] }
+          : { count: c.filtros.length === 0 ? 50 : c.filtros.some((f) => f[1] === "rol" && f[2] === "instructor") ? 3 : 10 },
     });
 
   it("suma inscripciones e ingresos aprobados por curso, método y mes (hora de Perú)", async () => {
@@ -57,8 +60,8 @@ describe("reporte general del administrador (RF-10 · HU-20)", () => {
     ]);
     // 23:30 del 31 de agosto en Lima es agosto, aunque en UTC ya sea setiembre.
     expect(r.porMes).toEqual([
-      { mes: "2026-08", inscritos: 1, confirmados: 1, ingresos: 180 },
-      { mes: "2026-09", inscritos: 3, confirmados: 2, ingresos: 444 },
+      { mes: "2026-08", usuariosNuevos: 1, inscritos: 1, confirmados: 1, ingresos: 180 },
+      { mes: "2026-09", usuariosNuevos: 2, inscritos: 3, confirmados: 2, ingresos: 444 },
     ]);
     expect(r.totales).toEqual({ inscritos: 4, confirmados: 3, ingresos: 624 });
     expect(r.usuarios).toEqual({ registrados: 50, activos: 10, nuevos: 10, estudiantes: 10, instructores: 3 });
@@ -100,8 +103,8 @@ describe("reporte general del administrador (RF-10 · HU-20)", () => {
     });
     const r = await generarReporte("2026-08-01", "2026-09-30");
     expect(r.porMes).toEqual([
-      { mes: "2026-08", inscritos: 1, confirmados: 1, ingresos: 0 },
-      { mes: "2026-09", inscritos: 0, confirmados: 0, ingresos: 180 },
+      { mes: "2026-08", usuariosNuevos: 0, inscritos: 1, confirmados: 1, ingresos: 0 },
+      { mes: "2026-09", usuariosNuevos: 0, inscritos: 0, confirmados: 0, ingresos: 180 },
     ]);
     expect(r.totales).toEqual({ inscritos: 1, confirmados: 1, ingresos: 180 });
   });

@@ -8,6 +8,7 @@ export interface Categoria {
   slug: string;
   descripcion: string | null;
   padre_id: number | null;
+  imagen_url?: string | null;
 }
 
 type ConPadre = Pick<Categoria, "id" | "slug" | "padre_id">;

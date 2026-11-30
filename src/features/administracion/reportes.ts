@@ -19,6 +19,7 @@ export interface FilaReporte {
 export interface FilaMes {
   /** AAAA-MM */
   mes: string;
+  usuariosNuevos: number;
   inscritos: number;
   confirmados: number;
   ingresos: number;
@@ -62,12 +63,17 @@ export async function generarReporte(desde: string, hasta: string, cursoId?: str
   if (cursoId) ins = ins.eq("curso_id", cursoId);
   const contar = () => supabase.from("perfiles").select("id", { head: true, count: "exact" });
 
-  const [{ data: listaCursos }, { data: listaIns }, registrados, activos, nuevos, estudiantes, instructores] = await Promise.all([
+  const [{ data: listaCursos }, { data: listaIns }, registrados, activos, nuevos, perfilesPeriodo, estudiantes, instructores] = await Promise.all([
     cursos,
     ins,
     contar(),
     contar().eq("estado", true),
     contar().gte("fecha_registro", `${desde}T00:00:00-05:00`).lte("fecha_registro", `${hasta}T23:59:59-05:00`),
+    supabase
+      .from("perfiles")
+      .select("fecha_registro")
+      .gte("fecha_registro", `${desde}T00:00:00-05:00`)
+      .lte("fecha_registro", `${hasta}T23:59:59-05:00`),
     contar().eq("rol", "estudiante"),
     contar().eq("rol", "instructor"),
   ]);
@@ -107,16 +113,23 @@ export async function generarReporte(desde: string, hasta: string, cursoId?: str
 
   const metodos = new Map<string, number>();
   const meses = new Map<string, FilaMes>();
+  const filaVacia = (mes: string): FilaMes => ({ mes, usuariosNuevos: 0, inscritos: 0, confirmados: 0, ingresos: 0 });
+  ((perfilesPeriodo.data ?? []) as { fecha_registro: string }[]).forEach((u) => {
+    const mes = mesDe(u.fecha_registro);
+    const m = meses.get(mes) ?? filaVacia(mes);
+    m.usuariosNuevos++;
+    meses.set(mes, m);
+  });
   filas.forEach((f) => {
     const mes = mesDe(f.fecha_inscripcion);
-    const m = meses.get(mes) ?? { mes, inscritos: 0, confirmados: 0, ingresos: 0 };
+    const m = meses.get(mes) ?? filaVacia(mes);
     m.inscritos++;
     if (f.estado === "CONFIRMADA") m.confirmados++;
     meses.set(mes, m);
     const p = pagoAprobado(f);
     if (p) {
       const mesPago = mesDe(p.fechaPago ?? f.fecha_inscripcion);
-      const mp = meses.get(mesPago) ?? { mes: mesPago, inscritos: 0, confirmados: 0, ingresos: 0 };
+      const mp = meses.get(mesPago) ?? filaVacia(mesPago);
       mp.ingresos += p.monto;
       meses.set(mesPago, mp);
       metodos.set(p.metodo, (metodos.get(p.metodo) ?? 0) + p.monto);

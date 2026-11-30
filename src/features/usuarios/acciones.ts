@@ -210,5 +210,5 @@ export async function cerrarSesion() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   await marcarRecordar(true);
-  redirect("/login");
+  redirect("/");
 }

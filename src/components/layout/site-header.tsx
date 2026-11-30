@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { INICIO_POR_ROL } from "@/config/navegacion";
 import { getUsuarioActual } from "@/lib/auth";
 import { Logo } from "./logo";
-import { MenuMovilPublico, NavPublica } from "./nav-publica";
+import { BotonSalirPublico, MenuMovilPublico, NavPublica } from "./nav-publica";
 
 export async function SiteHeader() {
   const usuario = await getUsuarioActual();
@@ -20,10 +20,13 @@ export async function SiteHeader() {
           <MenuAccesibilidad />
           <BotonTema />
           {panel ? (
-            <Link href={panel} className={buttonVariants({ className: "ml-2 max-sm:hidden" })}>
-              <LayoutDashboardIcon />
-              Mi panel
-            </Link>
+            <>
+              <Link href={panel} className={buttonVariants({ className: "ml-2 max-sm:hidden" })}>
+                <LayoutDashboardIcon />
+                Mi panel
+              </Link>
+              <BotonSalirPublico className="max-sm:hidden" />
+            </>
           ) : (
             <>
               <Link href="/login" className={buttonVariants({ variant: "ghost", className: "ml-1 max-sm:hidden" })}>
