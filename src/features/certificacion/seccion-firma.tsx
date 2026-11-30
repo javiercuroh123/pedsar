@@ -49,7 +49,7 @@ export function SeccionFirma({
   const imagen = vistaPrevia ?? actual;
   const idTitulo = `titulo-firma-${destino}`;
   return (
-    <section aria-labelledby={idTitulo} className="rounded-2xl border bg-card p-6 shadow-xs">
+    <section aria-labelledby={idTitulo} className="@container rounded-2xl border bg-card p-6 shadow-xs">
       <div className="flex min-w-0 items-start gap-4">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-200 dark:ring-brand-500/20">
           <PenLineIcon className="size-5" />
@@ -62,7 +62,8 @@ export function SeccionFirma({
         </div>
       </div>
 
-      <div className="mt-5 grid gap-5 sm:grid-cols-[16rem_1fr] sm:items-center">
+      {/* Lado a lado solo si la tarjeta es ancha (en Certificados van dos por fila). */}
+      <div className="mt-5 grid gap-5 @2xl:grid-cols-[16rem_minmax(0,1fr)] @2xl:items-center">
         {/* Fondo blanco fijo: la firma se verá igual que sobre el certificado. */}
         <div className="grid h-28 place-items-center rounded-xl border border-dashed bg-white p-3">
           {imagen ? (
@@ -73,7 +74,7 @@ export function SeccionFirma({
           )}
         </div>
 
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <form action={guardar} className="flex flex-wrap items-center gap-3">
             <input type="hidden" name="destino" value={destino} />
             <label className="sr-only" htmlFor={`archivo-firma-${destino}`}>
