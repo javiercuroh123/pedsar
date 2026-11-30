@@ -208,3 +208,114 @@ export function etiquetaAccionAuditoria(accion: string) {
   const legible = accion.trim().replaceAll("_", " ").toLowerCase();
   return legible ? legible[0]!.toUpperCase() + legible.slice(1) : "Acción sin nombre";
 }
+
+const ETIQUETA_DETALLE_AUDITORIA: Record<string, string> = {
+  agente: "Navegador",
+  anterior: "Referencia anterior",
+  archivo: "Archivo",
+  asistencia: "Asistencia",
+  automatico: "Automático",
+  canal: "Canal",
+  categoria: "Categoría",
+  categorias_demo_borradas: "Categorías de ejemplo eliminadas",
+  codigo: "Código",
+  comprobante: "Comprobante",
+  contenido: "Contenido",
+  contenidos: "Contenidos",
+  copia: "Copia",
+  cupon: "Cupón",
+  curso: "Curso",
+  curso_id: "Curso",
+  cursoId: "Curso",
+  cursos: "Cursos",
+  cursos_demo_borrados: "Cursos de ejemplo eliminados",
+  cursos_demo_despublicados: "Cursos de ejemplo despublicados",
+  desde: "Desde",
+  destino: "Destino",
+  encuesta: "Encuesta",
+  envio: "Envío",
+  esperado: "Monto esperado",
+  estado: "Estado",
+  estudiantes: "Estudiantes",
+  evaluacion: "Evaluación",
+  fecha: "Fecha",
+  formato: "Formato",
+  hasta: "Hasta",
+  importadas: "Importadas",
+  inscripcion: "Inscripción",
+  intento: "Intento",
+  medio: "Medio de pago",
+  metodo: "Método de pago",
+  modulo: "Módulo",
+  moduloId: "Módulo",
+  monto: "Monto",
+  motivo: "Motivo",
+  nombre: "Nombre",
+  nota_final: "Nota final",
+  numero_operacion: "N.º de operación",
+  omitidas: "Omitidas",
+  original: "Curso original",
+  pago: "Pago",
+  plantilla: "Plantilla",
+  pregunta: "Pregunta",
+  preguntas: "Preguntas",
+  proveedor: "Proveedor",
+  puntaje: "Puntaje",
+  razon_social: "Razón social",
+  recibido: "Monto recibido",
+  reembolso: "Reembolso",
+  referencia: "Referencia",
+  registros: "Registros",
+  requisitos_no_cumplidos: "Requisitos no cumplidos",
+  resena: "Reseña",
+  rol: "Rol",
+  rol_temporal: "Rol temporal",
+  ruc: "RUC",
+  sesion: "Sesión",
+  slug: "Slug",
+  tema: "Tema",
+  tipo: "Tipo",
+  titulo: "Título",
+  usuario: "Usuario",
+  verificacion: "Verificación",
+  visible: "Visible",
+};
+
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
+function valorDetalleAuditoria(clave: string, valor: unknown): string {
+  if (valor === null || valor === undefined || valor === "") return "—";
+  if (typeof valor === "boolean") return valor ? "Sí" : "No";
+  if (typeof valor === "number") {
+    if (["monto", "esperado", "recibido"].includes(clave)) return formatearSoles(valor / 100);
+    return clave === "asistencia" ? `${valor}%` : String(valor);
+  }
+  if (Array.isArray(valor)) return valor.map((v) => valorDetalleAuditoria(clave, v)).join(", ");
+  if (typeof valor === "object") return JSON.stringify(valor);
+
+  const texto = String(valor);
+  if (UUID.test(texto)) return `${texto.slice(0, 8)}…${texto.slice(-4)}`;
+  if (["desde", "hasta", "fecha"].includes(clave) && /^\d{4}-\d{2}-\d{2}$/.test(texto)) return formatearFecha(texto);
+  if (clave === "estado") return ETIQUETA_ESTADO[texto] ?? texto;
+  if (clave === "metodo") return ETIQUETA_METODO[texto as MetodoPago] ?? texto;
+  if (clave === "medio") return ETIQUETA_MEDIO[texto as MedioPago] ?? texto;
+  if (clave === "rol") return ETIQUETA_ROL[texto as Rol] ?? texto;
+  if (clave === "destino") return texto === "gerencia" ? "Gerencia" : texto === "propia" ? "Propia" : texto;
+  if (clave === "proveedor" && texto === "google") return "Google";
+  if (clave === "verificacion" && texto === "codigo") return "Código";
+  if (clave === "formato") return texto.toUpperCase();
+  if (clave === "comprobante") return texto === "FACTURA" ? "Factura" : texto === "BOLETA" ? "Boleta" : texto;
+  if (clave === "tipo") return texto === "VIDEO" ? "Video" : texto === "PDF" ? "PDF" : texto === "ENLACE" ? "Enlace" : texto;
+  return texto;
+}
+
+/** Convierte los campos técnicos del detalle de auditoría en un resumen legible. */
+export function formatearDetalleAuditoria(detalle: Record<string, unknown> | null | undefined) {
+  if (!detalle) return "—";
+  const partes = Object.entries(detalle).map(([clave, valor]) => {
+    const nombre = clave.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ").toLowerCase();
+    const etiqueta = ETIQUETA_DETALLE_AUDITORIA[clave] ?? (nombre ? nombre[0]!.toUpperCase() + nombre.slice(1) : "Detalle");
+    return `${etiqueta}: ${valorDetalleAuditoria(clave, valor)}`;
+  });
+  return partes.length ? partes.join(" · ") : "—";
+}

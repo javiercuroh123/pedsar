@@ -5,6 +5,7 @@ import {
   ETIQUETA_METODO,
   etiquetaAccionAuditoria,
   etiquetaPago,
+  formatearDetalleAuditoria,
   formatearDiaSemana,
   formatearFecha,
   formatearFechaCorta,
@@ -76,6 +77,14 @@ describe("etiquetas y situación del pago directo", () => {
     expect(etiquetaAccionAuditoria("EDITAR_ENCUESTA")).toBe("Encuesta editada");
     expect(etiquetaAccionAuditoria("NUEVA_ACCION")).toBe("Nueva accion");
     expect(etiquetaAccionAuditoria("")).toBe("Acción sin nombre");
+  });
+
+  it("presenta el detalle de auditoría con etiquetas y valores legibles", () => {
+    expect(formatearDetalleAuditoria({ destino: "gerencia", encuesta: 2 })).toBe("Destino: Gerencia · Encuesta: 2");
+    expect(plano(formatearDetalleAuditoria({ metodo: "YAPE", automatico: true, monto: 14400 }))).toBe("Método de pago: Yape · Automático: Sí · Monto: S/ 144.00");
+    expect(formatearDetalleAuditoria({ curso: "eed253d5-0ea1-4384-b066-786cbebf1489" })).toBe("Curso: eed253d5…1489");
+    expect(formatearDetalleAuditoria({})).toBe("—");
+    expect(formatearDetalleAuditoria(null)).toBe("—");
   });
 
   it("nombra el pago en línea por su medio y el directo por su app", () => {
