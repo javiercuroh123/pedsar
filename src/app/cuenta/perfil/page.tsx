@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DownloadIcon, MailIcon, ShieldAlertIcon } from "lucide-react";
 import { BotonAccion } from "@/components/boton-accion";
 import { EncabezadoPagina, PestanasEnlace } from "@/components/comunes";
@@ -6,6 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { EMPRESA } from "@/config/empresa";
 import { aDataUrl, leerFirma } from "@/features/certificacion/firmas";
 import { SeccionFirma } from "@/features/certificacion/seccion-firma";
+import { insigniasDe } from "@/features/logros/consultas";
+import { GrillaInsignias } from "@/features/logros/insignia";
 import { enviarMisDatosPorCorreo } from "@/features/usuarios/acciones-datos";
 import { FormularioPerfil } from "@/features/usuarios/formulario-perfil";
 import { SeccionContrasena } from "@/features/usuarios/seccion-contrasena";
@@ -28,10 +31,12 @@ export default async function CuentaPerfilPage({ searchParams }: PageProps<"/cue
   const activa = PESTANAS.some((p) => p.valor === tab) ? (tab as string) : "datos";
   const supabase = await createClient();
   const esStaff = usuario.rol !== "estudiante";
-  const [{ data: extra }, firma] = await Promise.all([
+  const [{ data: extra }, firma, insignias] = await Promise.all([
     supabase.from("perfiles").select("telefono, documento, fecha_nacimiento, biografia, certificaciones").eq("id", usuario.id).single(),
     // HU-11 · Firma del personal para los certificados de sus cursos.
     esStaff && activa === "datos" ? leerFirma({ usuarioId: usuario.id }) : Promise.resolve(null),
+    // HU-35 · Las insignias se muestran en el perfil del estudiante.
+    !esStaff && activa === "datos" ? insigniasDe(usuario.id) : Promise.resolve(null),
   ]);
 
   return (
@@ -56,6 +61,21 @@ export default async function CuentaPerfilPage({ searchParams }: PageProps<"/cue
               esStaff={esStaff}
               etiquetaRol={ETIQUETA_ROL[usuario.rol]}
             />
+            {insignias && (
+              <section className="rounded-2xl border bg-card p-6 shadow-xs">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h2 className="font-semibold">Mis insignias</h2>
+                  <Link href="/estudiante/logros" className="text-sm font-medium text-primary hover:underline">
+                    Ver logros y ranking
+                  </Link>
+                </div>
+                {insignias.size ? (
+                  <GrillaInsignias obtenidas={insignias} soloGanadas />
+                ) : (
+                  <p className="text-sm text-muted-foreground">Aún no tienes insignias. Completa tu primera lección para ganar la primera.</p>
+                )}
+              </section>
+            )}
             {esStaff && (
               <SeccionFirma
                 destino="propia"

@@ -929,6 +929,32 @@ export type Database = {
           },
         ]
       }
+      insignias_obtenidas: {
+        Row: {
+          codigo: string
+          estudiante_id: string
+          obtenida_en: string
+        }
+        Insert: {
+          codigo: string
+          estudiante_id: string
+          obtenida_en?: string
+        }
+        Update: {
+          codigo?: string
+          estudiante_id?: string
+          obtenida_en?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "insignias_obtenidas_estudiante_id_fkey"
+            columns: ["estudiante_id"]
+            isOneToOne: false
+            referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       intentos_evaluacion: {
         Row: {
           evaluacion_id: number
@@ -1202,6 +1228,7 @@ export type Database = {
       }
       perfiles: {
         Row: {
+          ranking_visible: boolean
           push_categorias: string[]
           actualizado_en: string
           apellidos: string
@@ -1223,6 +1250,7 @@ export type Database = {
           telefono: string | null
         }
         Insert: {
+          ranking_visible?: boolean
           push_categorias?: string[]
           actualizado_en?: string
           apellidos?: string
@@ -1244,6 +1272,7 @@ export type Database = {
           telefono?: string | null
         }
         Update: {
+          ranking_visible?: boolean
           push_categorias?: string[]
           actualizado_en?: string
           apellidos?: string
@@ -1799,6 +1828,14 @@ export type Database = {
       programar_rol_temporal: { Args: { p_usuario: string; p_desde: string; p_hasta: string; p_motivo: string }; Returns: number }
       cancelar_rol_temporal: { Args: { p_id: number }; Returns: undefined }
       registrar_visualizacion: { Args: { p_contenido: number; p_segundos: number }; Returns: undefined }
+      mis_puntos: {
+        Args: never
+        Returns: { curso_id: string; curso: string; lecciones: number; evaluaciones_aprobadas: number; evaluaciones_rendidas: number; asistencias: number; certificado: boolean; puntos: number }[]
+      }
+      ranking: {
+        Args: { p_curso?: string | null; p_limite?: number }
+        Returns: { semana: string; posicion: number; nombre: string; puntos: number; insignias: number; propio: boolean }[]
+      }
       registrar_suscripcion_push: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_agente: string }; Returns: undefined }
       registrar_matricula: {
         Args: { p_estudiante: string; p_curso: string; p_metodo: Database["public"]["Enums"]["metodo_pago"]; p_cupon: string; p_monto: number; p_facturacion: Json }

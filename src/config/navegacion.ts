@@ -7,6 +7,7 @@ export type IconoNav =
   | "banco"
   | "apuntes"
   | "sinConexion"
+  | "logros"
   | "cursos"
   | "evaluaciones"
   | "pagos"
@@ -63,6 +64,7 @@ export const NAV_POR_ROL: Record<Rol, GrupoNav[]> = {
         { titulo: "Mis cursos", href: "/estudiante/cursos", icono: "cursos" },
         { titulo: "Evaluaciones", href: "/estudiante/evaluaciones", icono: "evaluaciones" },
         { titulo: "Mis notas", href: "/estudiante/notas", icono: "apuntes" },
+        { titulo: "Logros y ranking", href: "/estudiante/logros", icono: "logros" },
         { titulo: "Sin conexión", href: "/sin-conexion", icono: "sinConexion" },
         { titulo: "Mensajes", href: "/estudiante/mensajes", icono: "mensajes" },
         { titulo: "Certificados", href: "/estudiante/certificados", icono: "certificados" },
