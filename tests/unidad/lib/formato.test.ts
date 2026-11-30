@@ -3,6 +3,7 @@ import {
   ETIQUETA_ESTADO,
   ETIQUETA_MEDIO,
   ETIQUETA_METODO,
+  etiquetaAccionAuditoria,
   etiquetaPago,
   formatearDiaSemana,
   formatearFecha,
@@ -67,6 +68,14 @@ describe("etiquetas y situación del pago directo", () => {
     expect(ETIQUETA_METODO.YAPE).toBe("Yape");
     expect(ETIQUETA_ESTADO.VENCIDO).toBe("Vencido");
     expect(ETIQUETA_MEDIO.BILLETERA).toBe("Billetera (Plin u otra)");
+  });
+
+  it("traduce las acciones de auditoría y mantiene legibles los códigos nuevos", () => {
+    expect(etiquetaAccionAuditoria("INICIO_SESION")).toBe("Inicio de sesión");
+    expect(etiquetaAccionAuditoria("ACTIVAR_ENCUESTA")).toBe("Encuesta activada");
+    expect(etiquetaAccionAuditoria("EDITAR_ENCUESTA")).toBe("Encuesta editada");
+    expect(etiquetaAccionAuditoria("NUEVA_ACCION")).toBe("Nueva accion");
+    expect(etiquetaAccionAuditoria("")).toBe("Acción sin nombre");
   });
 
   it("nombra el pago en línea por su medio y el directo por su app", () => {

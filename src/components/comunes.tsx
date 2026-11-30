@@ -161,13 +161,16 @@ export function Pildora({
   color = "gris",
   children,
   className,
+  title,
 }: {
   color?: ColorPildora;
   children: React.ReactNode;
   className?: string;
+  title?: string;
 }) {
   return (
     <span
+      title={title}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset [&>svg]:size-3",
         CLASE_PILDORA[color],

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { uno } from "@/features/academico/consultas";
 import { requireRol } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatearFechaHora, nombreCompleto } from "@/lib/formato";
+import { etiquetaAccionAuditoria, formatearFechaHora, nombreCompleto } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Auditoría" };
@@ -39,7 +39,7 @@ export default async function AdminAuditoriaPage({ searchParams }: PageProps<"/a
   const { data } = await consulta;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const eventosFiltrados = ((data ?? []) as any[]).filter(
-    (e) => !texto || `${e.accion} ${JSON.stringify(e.detalle ?? "")} ${JSON.stringify(e.usuario ?? "")}`.toLowerCase().includes(texto),
+    (e) => !texto || `${e.accion} ${etiquetaAccionAuditoria(e.accion)} ${JSON.stringify(e.detalle ?? "")} ${JSON.stringify(e.usuario ?? "")}`.toLowerCase().includes(texto),
   );
   const totalPaginas = Math.max(1, Math.ceil(eventosFiltrados.length / EVENTOS_POR_PAGINA));
   const paginaSolicitada = typeof p === "string" ? Number.parseInt(p, 10) : 1;
@@ -106,8 +106,8 @@ export default async function AdminAuditoriaPage({ searchParams }: PageProps<"/a
                         <p className="text-xs text-muted-foreground capitalize">{u?.rol ?? "—"}</p>
                       </td>
                       <td className={tabla.td}>
-                        <Pildora color={colorAccion(e.accion)} className="font-mono">
-                          {e.accion}
+                        <Pildora color={colorAccion(e.accion)} className="font-sans" title={`Código: ${e.accion}`}>
+                          {etiquetaAccionAuditoria(e.accion)}
                         </Pildora>
                       </td>
                       <td className={cn(tabla.td, "max-w-md truncate font-mono text-xs text-muted-foreground")} title={e.detalle ? JSON.stringify(e.detalle) : undefined}>
