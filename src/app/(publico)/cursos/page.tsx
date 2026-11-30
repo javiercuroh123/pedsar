@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRightIcon, SearchXIcon, XIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, SearchXIcon, XIcon } from "lucide-react";
 import { EstadoVacio } from "@/components/comunes";
 import { buttonVariants } from "@/components/ui/button";
 import { arbolDeCategorias, contarCursosPorCategoria } from "@/features/catalogo/categorias";
@@ -8,12 +8,14 @@ import { listarCategorias, listarCursosPublicados, type OrdenCatalogo } from "@/
 import { CursoCard } from "@/features/catalogo/curso-card";
 import { DURACION_TOPE, FiltrosCatalogo, PRECIO_TOPE } from "@/features/catalogo/filtros-catalogo";
 import { ETIQUETA_MODALIDAD, ETIQUETA_NIVEL } from "@/lib/formato";
+import { cn } from "@/lib/utils";
 import type { Modalidad, Nivel } from "@/types/dominio";
 
 export const metadata: Metadata = { title: "Catálogo de cursos" };
 
 const lista = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []);
 const ORDENES: OrdenCatalogo[] = ["relevancia", "inicio", "precio-asc", "precio-desc"];
+const CURSOS_POR_PAGINA = 9;
 
 // HU-05 · Catálogo público · HU-33 · Búsqueda avanzada
 export default async function CatalogoPage({ searchParams }: PageProps<"/cursos">) {
@@ -31,11 +33,16 @@ export default async function CatalogoPage({ searchParams }: PageProps<"/cursos"
   const ordenParam = lista(sp.orden)[0] as OrdenCatalogo;
   const orden = ORDENES.includes(ordenParam) ? ordenParam : "relevancia";
 
-  const [cursos, todas, todosLosCursos] = await Promise.all([
+  const [cursosEncontrados, todas, todosLosCursos] = await Promise.all([
     listarCursosPublicados({ q, categorias, niveles, modalidades, precioMin, precioMax, duracionMax, orden }),
     listarCategorias(),
     listarCursosPublicados(),
   ]);
+  const totalPaginas = Math.max(1, Math.ceil(cursosEncontrados.length / CURSOS_POR_PAGINA));
+  const paginaSolicitada = Number.parseInt(lista(sp.pagina)[0] ?? "1", 10);
+  const pagina = Math.min(totalPaginas, Math.max(1, Number.isFinite(paginaSolicitada) ? paginaSolicitada : 1));
+  const inicio = (pagina - 1) * CURSOS_POR_PAGINA;
+  const cursos = cursosEncontrados.slice(inicio, inicio + CURSOS_POR_PAGINA);
 
   // HU-18 · La categoría principal cuenta los cursos de sus subcategorías y se lista con ellas debajo.
   const conteo = contarCursosPorCategoria(todosLosCursos, todas);
@@ -47,8 +54,16 @@ export default async function CatalogoPage({ searchParams }: PageProps<"/cursos"
   const sin = (clave: string, valor: string) => {
     const p = new URLSearchParams(actual);
     p.delete(clave, valor);
+    p.delete("pagina");
     const s = p.toString();
     return s ? `/cursos?${s}` : "/cursos";
+  };
+  const urlPagina = (destino: number) => {
+    const p = new URLSearchParams(actual);
+    if (destino > 1) p.set("pagina", String(destino));
+    else p.delete("pagina");
+    const s = p.toString();
+    return `/cursos${s ? `?${s}` : ""}#listado-cursos`;
   };
   const chips = [
     ...(q ? [{ k: "q", v: q, t: `“${q}”` }] : []),
@@ -94,10 +109,10 @@ export default async function CatalogoPage({ searchParams }: PageProps<"/cursos"
           categorias={arbol}
           conteoCategorias={conteo}
         >
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div id="listado-cursos" className="mt-4 flex scroll-mt-24 flex-wrap items-center gap-2">
             <p className="mr-2 text-sm text-muted-foreground" aria-live="polite">
-              <b className="font-semibold text-foreground">{cursos.length}</b> curso{cursos.length === 1 ? "" : "s"} encontrado
-              {cursos.length === 1 ? "" : "s"}
+              <b className="font-semibold text-foreground">{cursosEncontrados.length}</b> curso{cursosEncontrados.length === 1 ? "" : "s"} encontrado
+              {cursosEncontrados.length === 1 ? "" : "s"}
             </p>
             {chips.map((c) => (
               <Link
@@ -113,11 +128,41 @@ export default async function CatalogoPage({ searchParams }: PageProps<"/cursos"
             ))}
           </div>
           {cursos.length > 0 ? (
-            <div className="escalonado mt-5 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-              {cursos.map((c, indice) => (
-                <CursoCard key={c.id} curso={c} cargaDiferida={indice >= 3} />
-              ))}
-            </div>
+            <>
+              <div className="escalonado mt-5 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                {cursos.map((c, indice) => (
+                  <CursoCard key={c.id} curso={c} cargaDiferida={indice >= 3} />
+                ))}
+              </div>
+              <nav className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Paginación del catálogo">
+                <p className="text-sm text-muted-foreground">
+                  Mostrando {inicio + 1}–{inicio + cursos.length} de {cursosEncontrados.length} cursos
+                </p>
+                <div className="flex items-center gap-3">
+                  {pagina > 1 ? (
+                    <Link href={urlPagina(pagina - 1)} className={buttonVariants({ variant: "outline", size: "sm" })} aria-label="Página anterior">
+                      <ChevronLeftIcon /> Anterior
+                    </Link>
+                  ) : (
+                    <span className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none opacity-50")} aria-disabled="true">
+                      <ChevronLeftIcon /> Anterior
+                    </span>
+                  )}
+                  <span className="text-sm whitespace-nowrap text-muted-foreground">
+                    Página {pagina} de {totalPaginas}
+                  </span>
+                  {pagina < totalPaginas ? (
+                    <Link href={urlPagina(pagina + 1)} className={buttonVariants({ variant: "outline", size: "sm" })} aria-label="Página siguiente">
+                      Siguiente <ChevronRightIcon />
+                    </Link>
+                  ) : (
+                    <span className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none opacity-50")} aria-disabled="true">
+                      Siguiente <ChevronRightIcon />
+                    </span>
+                  )}
+                </div>
+              </nav>
+            </>
           ) : (
             <EstadoVacio
               icono={SearchXIcon}
