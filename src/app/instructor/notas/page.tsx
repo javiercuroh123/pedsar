@@ -82,6 +82,8 @@ export default async function InstructorNotasPage({ searchParams }: PageProps<"/
                       <BarraProgreso valor={s.progreso} className="h-1.5 w-20" />
                       <span className="font-mono text-xs">{s.progreso}%</span>
                     </div>
+                    {/* HU-27 · Tiempo de video reproducido */}
+                    <p className="mt-0.5 text-xs text-muted-foreground">{s.minutosVideo} min de video</p>
                   </td>
                   <td className={cn(tabla.td, "font-mono text-xs", s.asistencia !== null && s.asistencia < ASISTENCIA_MINIMA && "text-red-600 dark:text-red-400")}>
                     {s.asistencia !== null ? `${formatearAsistencia(s.asistencia)}%` : "—"}

@@ -216,6 +216,7 @@ describe("consultas del instructor", () => {
       asistencia: 74.6,
       presentes: 1,
       progreso: 40,
+      minutosVideo: 35,
       asistenciaPorSesion: ["PRESENTE", "AUSENTE", "TARDANZA", null],
       estado: "EN_RIESGO",
       motivos: ["Faltan rendir 1 de 2 evaluaciones"],
@@ -232,9 +233,9 @@ describe("consultas del instructor", () => {
       const xlsx = leerXlsx(await reporteCursoAExcel(reporte()));
       expect(xlsx.hojas).toEqual(["Estudiantes", "Calificaciones", "Asistencia"]);
       const estudiantes = xlsx.hoja("Estudiantes");
-      expect(estudiantes[3]).toEqual(["Estudiante", "Correo", "Teléfono", "Avance", "Asistencia", "Nota final", "Evaluaciones rendidas", "Estado", "Pendiente para el certificado"]);
-      expect(estudiantes[4]).toEqual(["Ana", "Ana@x.pe", "987654321", "0.4", "0.746", "12.96", "1 de 2", "En riesgo", "Faltan rendir 1 de 2 evaluaciones"]);
-      expect(estudiantes[5].slice(4, 6)).toEqual(["", ""]);
+      expect(estudiantes[3]).toEqual(["Estudiante", "Correo", "Teléfono", "Avance", "Video visto (min)", "Asistencia", "Nota final", "Evaluaciones rendidas", "Estado", "Pendiente para el certificado"]);
+      expect(estudiantes[4]).toEqual(["Ana", "Ana@x.pe", "987654321", "0.4", "35", "0.746", "12.96", "1 de 2", "En riesgo", "Faltan rendir 1 de 2 evaluaciones"]);
+      expect(estudiantes[5].slice(5, 7)).toEqual(["", ""]);
       expect(xlsx.hoja("Calificaciones")[4]).toEqual(["Ana", "16", "", "16", "12.96"]);
       expect(xlsx.hoja("Asistencia")[4]).toEqual(["Ana", "P", "A", "T", "—", "1", "0.746"]);
       expect(xlsx.zip.get("xl/styles.xml")).toContain('formatCode="0.00"');

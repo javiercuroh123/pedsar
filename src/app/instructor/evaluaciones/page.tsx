@@ -4,6 +4,7 @@ import { BotonAccion } from "@/components/boton-accion";
 import { EncabezadoPagina, EstadoVacio, PanelTabla, PestanasEnlace, Pildora, tabla } from "@/components/comunes";
 import { eliminarEvaluacion } from "@/features/academico/acciones-instructor";
 import { ConstructorEvaluacion } from "@/features/academico/constructor-evaluacion";
+import { listarBanco } from "@/features/academico/consultas-banco";
 import { listarCursosDelInstructor } from "@/features/academico/consultas-instructor";
 import { requireRol } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Evaluaciones" };
 
-// HU-09 · Evaluaciones de opción múltiple · HU-59
+// HU-09 · Evaluaciones de opción múltiple · HU-59 · HU-57 banco de preguntas
 export default async function InstructorEvaluacionesPage({ searchParams }: PageProps<"/instructor/evaluaciones">) {
   const usuario = await requireRol("instructor", "administrador");
   const { tab } = await searchParams;
@@ -30,6 +31,7 @@ export default async function InstructorEvaluacionesPage({ searchParams }: PageP
   const evaluaciones = (data ?? []) as any[];
   const conteo = (x: unknown) => (Array.isArray(x) ? (x[0]?.count ?? 0) : 0);
   const nueva = tab === "nueva";
+  const banco = nueva ? await listarBanco(usuario) : [];
 
   return (
     <div className="space-y-6">
@@ -43,7 +45,7 @@ export default async function InstructorEvaluacionesPage({ searchParams }: PageP
       />
       {nueva ? (
         cursos.length ? (
-          <ConstructorEvaluacion cursos={cursos} />
+          <ConstructorEvaluacion cursos={cursos} banco={banco} />
         ) : (
           <EstadoVacio icono={ClipboardListIcon} titulo="Necesitas un curso asignado para crear evaluaciones" />
         )

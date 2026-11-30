@@ -19,7 +19,9 @@ import { BotonEnviar } from "@/components/boton-enviar";
 import { buttonVariants } from "@/components/ui/button";
 import { marcarCompletado } from "@/features/academico/acciones-estudiante";
 import { listarModulosConContenidos, type ContenidoAula } from "@/features/academico/consultas";
-import { srcConApi } from "@/features/academico/reproductor";
+import { ProveedorControlVideo } from "@/features/academico/control-video";
+import { NotasVideo } from "@/features/academico/notas-video";
+import { srcConApi, srcConInicio } from "@/features/academico/reproductor";
 import { ReproductorLeccion } from "@/features/academico/reproductor-leccion";
 import { listarTemasCurso } from "@/features/comunidad/consultas-foro";
 import { datosResenaPropia } from "@/features/comunidad/consultas-resenas";
@@ -55,11 +57,13 @@ async function resolverUrl(c: ContenidoAula) {
   return data?.signedUrl ?? null;
 }
 
-// HU-08 · Aula virtual · HU-26 · HU-27 · HU-28
+// HU-08 · Aula virtual · HU-26 · HU-27 · HU-28 · HU-61 notas en el video
 export default async function AulaPage({ params, searchParams }: PageProps<"/estudiante/cursos/[id]">) {
   const usuario = await requireRol("estudiante");
   const { id } = await params;
-  const { c } = await searchParams;
+  const { c, t } = await searchParams;
+  // HU-61 · Al abrir una nota, el video empieza en su minuto (?t=segundos).
+  const inicio = typeof t === "string" && /^\d{1,5}$/.test(t) ? Number(t) : 0;
   const supabase = await createClient();
 
   const { data: inscripcion } = await supabase
@@ -95,6 +99,15 @@ export default async function AulaPage({ params, searchParams }: PageProps<"/est
   const url = actual ? await resolverUrl(actual) : null;
   const embebida = url ? urlEmbebida(url) : null;
   const esVideo = actual?.tipo === "VIDEO" || Boolean(embebida);
+  const conReproductor = Boolean(embebida || (actual?.tipo === "VIDEO" && url));
+  // HU-61 · Notas propias de este video (RLS) · HU-27 · Tiempo ya visto de la lección.
+  const [{ data: notas }, { data: visto }] = actual && conReproductor
+    ? await Promise.all([
+        supabase.from("notas_video").select("id, segundo, texto").eq("contenido_id", actual.id).order("segundo").order("id"),
+        supabase.from("visualizaciones").select("segundos").eq("inscripcion_id", inscripcion.id).eq("contenido_id", actual.id).maybeSingle(),
+      ])
+    : [{ data: null }, { data: null }];
+  const minutosVistos = Math.floor((visto?.segundos ?? 0) / 60);
 
   return (
     <div className="space-y-4">
@@ -116,6 +129,7 @@ export default async function AulaPage({ params, searchParams }: PageProps<"/est
         <EstadoVacio icono={FolderOpenIcon} titulo="Aún no hay contenidos publicados" descripcion="Tu instructor irá subiendo los materiales de cada módulo." />
       ) : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <ProveedorControlVideo>
           <div className="min-w-0">
             <div className="relative aspect-video overflow-hidden rounded-2xl bg-zinc-950 text-white shadow-xl">
               {/* HU-28 · Al terminar el video la lección se completa sola (subidos, YouTube y Vimeo). */}
@@ -123,7 +137,7 @@ export default async function AulaPage({ params, searchParams }: PageProps<"/est
                 <ReproductorLeccion
                   key={actual.id}
                   tipo="incrustado"
-                  src={srcConApi(embebida)}
+                  src={srcConInicio(srcConApi(embebida), inicio)}
                   titulo={actual.titulo}
                   completada={hechos.has(actual.id)}
                   inscripcionId={inscripcion.id}
@@ -138,6 +152,7 @@ export default async function AulaPage({ params, searchParams }: PageProps<"/est
                   completada={hechos.has(actual.id)}
                   inscripcionId={inscripcion.id}
                   contenidoId={actual.id}
+                  inicio={inicio}
                 />
               ) : actual.tipo === "PDF" && url ? (
                 <iframe src={url} title={actual.titulo} className="absolute inset-0 size-full bg-white" />
@@ -165,6 +180,9 @@ export default async function AulaPage({ params, searchParams }: PageProps<"/est
                 <h1 className="mt-1 text-xl font-bold tracking-tight">
                   {actual.mi + 1}.{actual.ci + 1} {actual.titulo}
                 </h1>
+                {conReproductor && minutosVistos > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">Has visto {minutosVistos} min de este video.</p>
+                )}
               </div>
               <div className="flex gap-2">
                 {anterior ? (
@@ -216,8 +234,10 @@ export default async function AulaPage({ params, searchParams }: PageProps<"/est
                 </a>
               </div>
             )}
+            {conReproductor && <NotasVideo key={actual.id} contenidoId={actual.id} notasIniciales={notas ?? []} />}
             {curso.descripcion && <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted-foreground">{curso.descripcion}</p>}
           </div>
+          </ProveedorControlVideo>
 
           <aside className="h-fit overflow-hidden rounded-2xl border bg-card shadow-xs xl:sticky xl:top-24">
             <div className="border-b p-5">

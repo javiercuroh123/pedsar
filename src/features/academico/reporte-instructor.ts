@@ -19,6 +19,8 @@ export interface FilaEstudiante extends EstudianteCurso {
   asistencia: number | null;
   presentes: number;
   progreso: number;
+  /** HU-27 · Minutos de video reproducidos en el curso. */
+  minutosVideo: number;
   /** Estado de cada sesión dictada, en el orden de `sesiones`. */
   asistenciaPorSesion: (EstadoAsistencia | null)[];
   estado: EstadoAcademico;
@@ -45,12 +47,14 @@ export async function reporteDelCurso(curso: CursoInstructor): Promise<ReporteCu
   const supabase = await createClient();
   const estudiantes = await listarEstudiantesDelCurso(curso.id);
   const ids = estudiantes.map((e) => e.inscripcionId);
-  const [{ data: evaluaciones }, { data: sesiones }, { data: intentos }, { data: asistencias }, resultados] = await Promise.all([
+  const [{ data: evaluaciones }, { data: sesiones }, { data: intentos }, { data: asistencias }, resultados, { data: vistas }] = await Promise.all([
     supabase.from("evaluaciones").select("id, titulo, puntaje_total").eq("curso_id", curso.id).order("id"),
     supabase.from("sesiones").select("id, fecha, hora_inicio").eq("curso_id", curso.id).neq("modalidad", "ASINCRONA").lte("fecha", hoyISO()).order("fecha").order("hora_inicio"),
     ids.length ? supabase.from("intentos_evaluacion").select("inscripcion_id, evaluacion_id, puntaje_obtenido").in("inscripcion_id", ids) : Promise.resolve({ data: [] }),
     ids.length ? supabase.from("asistencias").select("inscripcion_id, sesion_id, estado").in("inscripcion_id", ids) : Promise.resolve({ data: [] }),
     obtenerResultados(ids),
+    // HU-27 · Sin la migración de visualizaciones simplemente no hay datos.
+    ids.length ? supabase.from("visualizaciones").select("inscripcion_id, segundos").in("inscripcion_id", ids) : Promise.resolve({ data: [] }),
   ]);
   const evs = (evaluaciones ?? []).map((e) => ({ ...e, puntaje_total: Number(e.puntaje_total) }));
 
@@ -75,6 +79,7 @@ export async function reporteDelCurso(curso: CursoInstructor): Promise<ReporteCu
       asistencia: r?.sesiones ? (r.asistencia ?? 0) : null,
       presentes: r?.presentes ?? 0,
       progreso: Math.round(r?.progreso ?? 0),
+      minutosVideo: Math.floor((vistas ?? []).filter((v) => v.inscripcion_id === s.inscripcionId).reduce((a, v) => a + v.segundos, 0) / 60),
       asistenciaPorSesion: (sesiones ?? []).map(
         (se) => ((asistencias ?? []).find((a) => a.inscripcion_id === s.inscripcionId && a.sesion_id === se.id)?.estado as EstadoAsistencia | undefined) ?? null,
       ),

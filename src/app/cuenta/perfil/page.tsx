@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { DownloadIcon, ShieldAlertIcon } from "lucide-react";
+import { DownloadIcon, MailIcon, ShieldAlertIcon } from "lucide-react";
+import { BotonAccion } from "@/components/boton-accion";
 import { EncabezadoPagina, PestanasEnlace } from "@/components/comunes";
 import { buttonVariants } from "@/components/ui/button";
 import { EMPRESA } from "@/config/empresa";
 import { aDataUrl, leerFirma } from "@/features/certificacion/firmas";
 import { SeccionFirma } from "@/features/certificacion/seccion-firma";
+import { enviarMisDatosPorCorreo } from "@/features/usuarios/acciones-datos";
 import { FormularioPerfil } from "@/features/usuarios/formulario-perfil";
 import { SeccionContrasena } from "@/features/usuarios/seccion-contrasena";
 import { requireUsuario } from "@/lib/auth";
@@ -70,11 +72,19 @@ export default async function CuentaPerfilPage({ searchParams }: PageProps<"/cue
             <div className="flex flex-col gap-4 rounded-2xl border bg-card p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-semibold">Exportar mis datos</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Descarga una copia de tus datos personales, inscripciones y pagos (Ley N.º 29733).</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Descarga una copia de tus datos personales, inscripciones y pagos, o recíbela como adjunto en {usuario.correo} (Ley N.º 29733).
+                </p>
               </div>
-              <a href="/cuenta/exportar" className={buttonVariants({ variant: "outline" })}>
-                <DownloadIcon /> Descargar JSON
-              </a>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <a href="/cuenta/exportar" className={buttonVariants({ variant: "outline" })}>
+                  <DownloadIcon /> Descargar JSON
+                </a>
+                {/* HU-42 · Envío de la copia al correo de la cuenta */}
+                <BotonAccion accion={enviarMisDatosPorCorreo} campos={{}} variant="outline">
+                  <MailIcon /> Enviar a mi correo
+                </BotonAccion>
+              </div>
             </div>
             <div className="rounded-2xl border border-red-200 bg-red-50/50 p-6 dark:border-red-500/30 dark:bg-red-500/5">
               <h2 className="flex items-center gap-2 font-semibold text-red-700 dark:text-red-400">

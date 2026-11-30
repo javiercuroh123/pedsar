@@ -1,6 +1,6 @@
 "use client";
 
-import { LibraryIcon, PlusIcon, SendIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, SendIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { crearEvaluacion } from "./acciones-instructor";
+import type { PreguntaBanco } from "./banco";
+import { SelectorBanco } from "./selector-banco";
 
 interface Pregunta {
   clave: number;
@@ -23,8 +25,10 @@ const LETRAS = "ABCDEF";
 let siguiente = 1;
 const nueva = (): Pregunta => ({ clave: siguiente++, enunciado: "", opciones: ["", "", "", ""], correcta: 0, puntaje: 4 });
 
-/** Constructor de evaluaciones de opción múltiple (HU-09 / HU-59). */
-export function ConstructorEvaluacion({ cursos, cursoId }: { cursos: { id: string; titulo: string }[]; cursoId?: string }) {
+const enBlanco = (p: Pregunta) => !p.enunciado.trim() && p.opciones.every((o) => !o.trim());
+
+/** Constructor de evaluaciones de opción múltiple (HU-09 / HU-59) · HU-57 con preguntas del banco. */
+export function ConstructorEvaluacion({ cursos, cursoId, banco = [] }: { cursos: { id: string; titulo: string }[]; cursoId?: string; banco?: PreguntaBanco[] }) {
   const router = useRouter();
   const [config, setConfig] = useState({ cursoId: cursoId ?? cursos[0]?.id ?? "", titulo: "", puntajeTotal: 20, intentos: 3, tiempo: 20, fechaLimite: "" });
   const [preguntas, setPreguntas] = useState<Pregunta[]>(() => [nueva()]);
@@ -32,6 +36,12 @@ export function ConstructorEvaluacion({ cursos, cursoId }: { cursos: { id: strin
 
   const cambiar = (clave: number, cambios: Partial<Pregunta>) => setPreguntas((ps) => ps.map((p) => (p.clave === clave ? { ...p, ...cambios } : p)));
   const sumaPuntajes = preguntas.reduce((a, p) => a + (Number(p.puntaje) || 0), 0);
+  // HU-57 · Las preguntas del banco se copian; las preguntas vacías se reemplazan.
+  const agregarDelBanco = (elegidas: PreguntaBanco[]) =>
+    setPreguntas((ps) => [
+      ...ps.filter((p) => !enBlanco(p)),
+      ...elegidas.map((b) => ({ clave: siguiente++, enunciado: b.enunciado, opciones: [...b.opciones], correcta: b.correcta, puntaje: b.puntaje })),
+    ]);
 
   const publicar = () =>
     iniciar(async () => {
@@ -146,9 +156,7 @@ export function ConstructorEvaluacion({ cursos, cursoId }: { cursos: { id: strin
           <Button variant="outline" onClick={() => setPreguntas((ps) => [...ps, nueva()])}>
             <PlusIcon /> Agregar pregunta
           </Button>
-          <Button variant="ghost" disabled title="Próximamente">
-            <LibraryIcon /> Banco de preguntas
-          </Button>
+          <SelectorBanco banco={banco} alAgregar={agregarDelBanco} />
         </div>
       </div>
     </div>

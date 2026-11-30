@@ -81,6 +81,50 @@ export type Database = {
           },
         ]
       }
+      banco_preguntas: {
+        Row: {
+          actualizado_en: string
+          autor_id: string
+          categoria: string
+          correcta: number
+          creado_en: string
+          enunciado: string
+          id: number
+          opciones: Json
+          puntaje: number
+        }
+        Insert: {
+          actualizado_en?: string
+          autor_id?: string
+          categoria: string
+          correcta: number
+          creado_en?: string
+          enunciado: string
+          id?: never
+          opciones: Json
+          puntaje?: number
+        }
+        Update: {
+          actualizado_en?: string
+          autor_id?: string
+          categoria?: string
+          correcta?: number
+          creado_en?: string
+          enunciado?: string
+          id?: never
+          opciones?: Json
+          puntaje?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "banco_preguntas_autor_id_fkey"
+            columns: ["autor_id"]
+            isOneToOne: false
+            referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       categorias: {
         Row: {
           activa: boolean
@@ -1001,6 +1045,48 @@ export type Database = {
           },
         ]
       }
+      notas_video: {
+        Row: {
+          contenido_id: number
+          creado_en: string
+          estudiante_id: string
+          id: number
+          segundo: number
+          texto: string
+        }
+        Insert: {
+          contenido_id: number
+          creado_en?: string
+          estudiante_id?: string
+          id?: never
+          segundo: number
+          texto: string
+        }
+        Update: {
+          contenido_id?: number
+          creado_en?: string
+          estudiante_id?: string
+          id?: never
+          segundo?: number
+          texto?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notas_video_contenido_id_fkey"
+            columns: ["contenido_id"]
+            isOneToOne: false
+            referencedRelation: "contenidos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notas_video_estudiante_id_fkey"
+            columns: ["estudiante_id"]
+            isOneToOne: false
+            referencedRelation: "perfiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notificaciones: {
         Row: {
           enlace: string | null
@@ -1566,6 +1652,42 @@ export type Database = {
           },
         ]
       }
+      visualizaciones: {
+        Row: {
+          actualizado_en: string
+          contenido_id: number
+          inscripcion_id: string
+          segundos: number
+        }
+        Insert: {
+          actualizado_en?: string
+          contenido_id: number
+          inscripcion_id: string
+          segundos?: number
+        }
+        Update: {
+          actualizado_en?: string
+          contenido_id?: number
+          inscripcion_id?: string
+          segundos?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visualizaciones_contenido_id_fkey"
+            columns: ["contenido_id"]
+            isOneToOne: false
+            referencedRelation: "contenidos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visualizaciones_inscripcion_id_fkey"
+            columns: ["inscripcion_id"]
+            isOneToOne: false
+            referencedRelation: "inscripciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1629,6 +1751,7 @@ export type Database = {
       responder_encuesta: { Args: { p_envio: number; p_respuestas: Json }; Returns: undefined }
       programar_rol_temporal: { Args: { p_usuario: string; p_desde: string; p_hasta: string; p_motivo: string }; Returns: number }
       cancelar_rol_temporal: { Args: { p_id: number }; Returns: undefined }
+      registrar_visualizacion: { Args: { p_contenido: number; p_segundos: number }; Returns: undefined }
       registrar_matricula: {
         Args: { p_estudiante: string; p_curso: string; p_metodo: Database["public"]["Enums"]["metodo_pago"]; p_cupon: string; p_monto: number; p_facturacion: Json }
         Returns: { inscripcion_id: string; codigo: string; vence_en: string | null; pago_id: string; monto: number; cupon_id: number | null }[]

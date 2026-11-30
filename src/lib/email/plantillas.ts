@@ -233,3 +233,17 @@ export function correoAvisoCurso(p: {
       ${boton("Ir a mi portal", p.url)}`),
   };
 }
+
+// ---------- Datos personales ----------
+
+/** HU-42 · Envío de la copia de los datos personales (Ley N.º 29733) como adjunto JSON. */
+export function correoExportacionDatos(p: { nombre: string }) {
+  return {
+    asunto: "Tu copia de datos personales · PEDSAR",
+    html: marco(`
+      ${saludo(p.nombre)}
+      <p style="margin:0 0 12px">Adjuntamos la copia de tus datos personales que solicitaste: perfil, inscripciones, pagos, certificados, avance, mensajes que escribiste, reseñas y notas.</p>
+      <p style="margin:0">El archivo está en formato JSON, que se puede abrir con cualquier editor de texto o importar en otra plataforma (derecho de portabilidad, Ley N.º 29733).</p>
+      ${pie(`Si no solicitaste esta copia, escríbenos a ${escapar(EMPRESA.correo)}.`)}`),
+  };
+}
