@@ -3,7 +3,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { BellIcon, BellOffIcon, ChevronDownIcon, GlobeIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { AvatarIniciales } from "@/components/comunes";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,8 +17,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { marcarTodasLeidas } from "@/features/notificaciones/acciones";
 import type { Notificacion } from "@/features/notificaciones/consultas";
-import { cerrarSesionLimpia } from "@/components/pwa";
 import { cn } from "@/lib/utils";
+import { DialogoCerrarSesion } from "./dialogo-cerrar-sesion";
 
 const hace = (fecha: string) => {
   const min = Math.round((Date.now() - new Date(fecha).getTime()) / 60000);
@@ -103,47 +103,49 @@ export function CampanaNotificaciones({ recientes, noLeidas }: { recientes: Noti
 }
 
 export function MenuUsuario({ nombre, correo, avatar, rol }: { nombre: string; correo: string; avatar: string | null; rol: string }) {
-  const [, iniciar] = useTransition();
+  const [confirmando, setConfirmando] = useState(false);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <button
-            type="button"
-            className="group flex items-center gap-2.5 rounded-lg p-1 pr-2 transition hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            aria-label="Menú de usuario"
-          />
-        }
-      >
-        <AvatarIniciales nombre={nombre} src={avatar} className="size-9" />
-        <span className="hidden text-left leading-tight md:block">
-          <span className="block max-w-36 truncate text-sm font-medium">{nombre}</span>
-          <span className="block text-xs text-muted-foreground">{rol}</span>
-        </span>
-        <ChevronDownIcon className="hidden size-4 text-muted-foreground transition-transform duration-200 group-aria-expanded:rotate-180 md:block" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-2 py-1.5">
-            <p className="truncate text-sm font-semibold text-foreground">{nombre}</p>
-            <p className="truncate text-xs text-muted-foreground">{correo}</p>
-          </DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href="/cuenta/perfil" />}>
-          <UserRoundIcon /> Mi perfil
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/cuenta/notificaciones" />}>
-          <BellIcon /> Notificaciones
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/" />}>
-          <GlobeIcon /> Sitio público
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => iniciar(() => cerrarSesionLimpia())}>
-          <LogOutIcon /> Cerrar sesión
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <DialogoCerrarSesion abierto={confirmando} onOpenChange={setConfirmando}>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <button
+              type="button"
+              className="group flex items-center gap-2.5 rounded-lg p-1 pr-2 transition hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              aria-label="Menú de usuario"
+            />
+          }
+        >
+          <AvatarIniciales nombre={nombre} src={avatar} className="size-9" />
+          <span className="hidden text-left leading-tight md:block">
+            <span className="block max-w-36 truncate text-sm font-medium">{nombre}</span>
+            <span className="block text-xs text-muted-foreground">{rol}</span>
+          </span>
+          <ChevronDownIcon className="hidden size-4 text-muted-foreground transition-transform duration-200 group-aria-expanded:rotate-180 md:block" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="px-2 py-1.5">
+              <p className="truncate text-sm font-semibold text-foreground">{nombre}</p>
+              <p className="truncate text-xs text-muted-foreground">{correo}</p>
+            </DropdownMenuLabel>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem render={<Link href="/cuenta/perfil" />}>
+            <UserRoundIcon /> Mi perfil
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/cuenta/notificaciones" />}>
+            <BellIcon /> Notificaciones
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/" />}>
+            <GlobeIcon /> Sitio público
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => setConfirmando(true)}>
+            <LogOutIcon /> Cerrar sesión
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </DialogoCerrarSesion>
   );
 }

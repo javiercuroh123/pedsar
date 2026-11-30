@@ -33,13 +33,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { AvatarIniciales } from "@/components/comunes";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { GrupoNav, IconoNav } from "@/config/navegacion";
-import { BotonInstalarApp, cerrarSesionLimpia } from "@/components/pwa";
+import { BotonInstalarApp } from "@/components/pwa";
 import { cn } from "@/lib/utils";
+import { DialogoCerrarSesion } from "./dialogo-cerrar-sesion";
 import { Logo } from "./logo";
 
 const ICONOS: Record<IconoNav, LucideIcon> = {
@@ -136,7 +137,6 @@ export function ContenidoLateral({
   usuario?: UsuarioLateral;
   alNavegar?: () => void;
 }) {
-  const [saliendo, iniciar] = useTransition();
   return (
     <div className="barra-oscura relative flex h-full flex-col overflow-hidden bg-sidebar text-sidebar-foreground">
       <div className="pointer-events-none absolute -top-28 -left-24 size-64 rounded-full bg-brand-500/15 blur-3xl" />
@@ -170,16 +170,18 @@ export function ContenidoLateral({
               <p className="truncate text-sm font-medium text-white">{usuario.nombre}</p>
               <p className="truncate text-xs text-zinc-400">{usuario.correo}</p>
             </div>
-            <button
-              type="button"
-              disabled={saliendo}
-              onClick={() => iniciar(() => cerrarSesionLimpia())}
-              aria-label="Cerrar sesión"
-              title="Cerrar sesión"
-              className="grid size-8 shrink-0 place-items-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
-            >
-              <LogOutIcon className="size-4" />
-            </button>
+            <DialogoCerrarSesion
+              trigger={
+                <button
+                  type="button"
+                  aria-label="Cerrar sesión"
+                  title="Cerrar sesión"
+                  className="grid size-8 shrink-0 place-items-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <LogOutIcon className="size-4" />
+                </button>
+              }
+            />
           </div>
         )}
       </div>

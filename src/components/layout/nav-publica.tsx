@@ -3,11 +3,11 @@
 import { LogOutIcon, MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useTransition } from "react";
-import { cerrarSesionLimpia } from "@/components/pwa";
+import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { DialogoCerrarSesion } from "./dialogo-cerrar-sesion";
 
 export const ENLACES_PUBLICOS = [
   { titulo: "Inicio", href: "/" },
@@ -47,29 +47,25 @@ export function NavPublica() {
 }
 
 export function BotonSalirPublico({ className }: { className?: string }) {
-  const [pendiente, iniciar] = useTransition();
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      disabled={pendiente}
-      onClick={() => iniciar(() => cerrarSesionLimpia())}
-      className={className}
-      aria-label="Cerrar sesión"
-    >
-      <LogOutIcon />
-      Salir
-    </Button>
+    <DialogoCerrarSesion
+      trigger={
+        <Button type="button" variant="ghost" size="sm" className={className} aria-label="Cerrar sesión">
+          <LogOutIcon />
+          Salir
+        </Button>
+      }
+    />
   );
 }
 
 export function MenuMovilPublico({ panel }: { panel: string | null }) {
   const pathname = usePathname();
   const [abierto, setAbierto] = useState(false);
-  const [saliendo, iniciarSalida] = useTransition();
+  const [confirmando, setConfirmando] = useState(false);
   return (
-    <Sheet open={abierto} onOpenChange={setAbierto}>
+    <DialogoCerrarSesion abierto={confirmando} onOpenChange={setConfirmando}>
+      <Sheet open={abierto} onOpenChange={setAbierto}>
       <SheetTrigger render={<Button variant="ghost" size="icon" className="lg:hidden" aria-label="Abrir menú" />}>
         <MenuIcon />
       </SheetTrigger>
@@ -100,10 +96,9 @@ export function MenuMovilPublico({ panel }: { panel: string | null }) {
                 type="button"
                 variant="outline"
                 size="lg"
-                disabled={saliendo}
                 onClick={() => {
                   setAbierto(false);
-                  iniciarSalida(() => cerrarSesionLimpia());
+                  setConfirmando(true);
                 }}
               >
                 <LogOutIcon />
@@ -122,6 +117,7 @@ export function MenuMovilPublico({ panel }: { panel: string | null }) {
           )}
         </div>
       </SheetContent>
-    </Sheet>
+      </Sheet>
+    </DialogoCerrarSesion>
   );
 }
