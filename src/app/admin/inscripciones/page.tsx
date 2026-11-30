@@ -4,7 +4,7 @@ import { ClipboardListIcon, ClockIcon, ReceiptIcon, WalletIcon } from "lucide-re
 import { BotonAccion } from "@/components/boton-accion";
 import { EncabezadoPagina, EstadoBadge, EstadoVacio, PanelTabla, PestanasEnlace, Pildora, TarjetaKpi, tabla } from "@/components/comunes";
 import { uno } from "@/features/academico/consultas";
-import { resolverPago, resolverReembolso, verificarPagoEnCulqi } from "@/features/administracion/acciones";
+import { resolverPago, resolverReembolso } from "@/features/administracion/acciones";
 import { DialogoObservarPago } from "@/features/administracion/dialogos";
 import { requireRol } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,7 +13,7 @@ import { reservaVencida } from "@/config/matricula";
 import { etiquetaPago, formatearFecha, formatearFechaHora, formatearSoles, hoyISO, nombreCompleto } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { Constants } from "@/types/database";
-import type { MedioPago, MetodoPago } from "@/types/dominio";
+import type { MetodoPago } from "@/types/dominio";
 
 export const metadata: Metadata = { title: "Inscripciones y pagos" };
 
@@ -22,8 +22,6 @@ type PagoFila = {
   id: string;
   monto: number;
   metodo: MetodoPago;
-  medio: MedioPago | null;
-  referencia_pasarela: string | null;
   estado: string;
   numero_operacion: string | null;
   voucher_ruta: string | null;
@@ -32,7 +30,7 @@ type PagoFila = {
   comprobantes: unknown;
 };
 
-// HU-07 · HU-17 · HU-12 · HU-31 · Inscripciones, pagos y reembolsos
+// HU-07 · HU-17 · HU-12 · HU-47 · Inscripciones, pagos y reembolsos
 export default async function AdminInscripcionesPage({ searchParams }: PageProps<"/admin/inscripciones">) {
   await requireRol("administrador");
   const { tab, estado } = await searchParams;
@@ -44,7 +42,7 @@ export default async function AdminInscripcionesPage({ searchParams }: PageProps
   let consulta = supabase
     .from("inscripciones")
     .select(
-      "id, codigo, estado, fecha_inscripcion, vence_en, estudiante:perfiles(nombres, apellidos, correo), curso:cursos(titulo), pagos(id, monto, metodo, medio, referencia_pasarela, estado, fecha_pago, numero_operacion, voucher_ruta, reportado_en, observacion, comprobantes(id, serie, numero))",
+      "id, codigo, estado, fecha_inscripcion, vence_en, estudiante:perfiles(nombres, apellidos, correo), curso:cursos(titulo), pagos(id, monto, metodo, estado, fecha_pago, numero_operacion, voucher_ruta, reportado_en, observacion, comprobantes(id, serie, numero))",
     )
     .order("fecha_inscripcion", { ascending: false })
     .limit(200);
@@ -57,7 +55,7 @@ export default async function AdminInscripcionesPage({ searchParams }: PageProps
     supabase.from("pagos").select("monto").eq("estado", "APROBADO").gte("fecha_pago", inicioMes),
     supabase
       .from("reembolsos")
-      .select("id, motivo, monto, estado, fecha_solicitud, pago:pagos(estado, metodo, referencia_pasarela, inscripcion:inscripciones(estudiante:perfiles(nombres, apellidos, correo), curso:cursos(titulo)))")
+      .select("id, motivo, monto, estado, fecha_solicitud, pago:pagos(estado, metodo, inscripcion:inscripciones(estudiante:perfiles(nombres, apellidos, correo), curso:cursos(titulo)))")
       .order("fecha_solicitud", { ascending: false }),
   ]);
   // Los pagos ya reportados por el estudiante (por validar) van primero.
@@ -143,7 +141,6 @@ export default async function AdminInscripcionesPage({ searchParams }: PageProps
                     const captura = pago?.voucher_ruta ? urlCaptura.get(pago.voucher_ruta) : undefined;
                     const reportado = x.estado === "PENDIENTE" && Boolean(pago?.reportado_en);
                     const comp = uno<{ id: number; serie: string; numero: string }>(pago?.comprobantes);
-                    const enLinea = pago?.metodo === "CULQI";
                     return (
                       <tr key={x.id} className={tabla.tr}>
                         <td className={cn(tabla.td, "font-mono text-xs")}>{x.codigo}</td>
@@ -154,12 +151,7 @@ export default async function AdminInscripcionesPage({ searchParams }: PageProps
                         <td className={cn(tabla.td, "text-muted-foreground")}>{uno<{ titulo: string }>(x.curso)?.titulo}</td>
                         <td className={cn(tabla.td, "whitespace-nowrap text-muted-foreground")}>{formatearFecha(x.fecha_inscripcion)}</td>
                         <td className={cn(tabla.td, "whitespace-nowrap")}>
-                          {pago ? etiquetaPago(pago.metodo, pago.medio) : "—"}
-                          {pago?.referencia_pasarela && (
-                            <span className="block font-mono text-xs text-muted-foreground" title="Referencia de Culqi">
-                              {pago.referencia_pasarela}
-                            </span>
-                          )}
+                          {pago ? etiquetaPago(pago.metodo) : "—"}
                         </td>
                         <td className={cn(tabla.td, "text-right tabular-nums")}>{pago ? formatearSoles(Number(pago.monto)) : "—"}</td>
                         <td className={tabla.td}>
@@ -180,7 +172,7 @@ export default async function AdminInscripcionesPage({ searchParams }: PageProps
                             <span className="block text-xs text-muted-foreground">
                               {reservaVencida(x)
                                 ? "Reserva vencida · se cancelará en breve"
-                                : `${enLinea ? (pago.observacion ? `Rechazado: ${pago.observacion}` : "Esperando el pago en línea") : pago.observacion ? "Observado · esperando corrección" : "Sin reportar"}${x.vence_en ? ` · vence ${formatearFechaHora(x.vence_en)}` : ""}`}
+                                : `${pago.observacion ? "Observado · esperando corrección" : "Sin reportar"}${x.vence_en ? ` · vence ${formatearFechaHora(x.vence_en)}` : ""}`}
                             </span>
                           ) : null}
                         </td>
@@ -204,16 +196,9 @@ export default async function AdminInscripcionesPage({ searchParams }: PageProps
                                   <DialogoObservarPago inscripcionId={x.id} codigo={x.codigo} />{" "}
                                 </>
                               )}
-                              {/* El pago en línea lo confirma Culqi; el administrador solo puede verificarlo en su API. */}
-                              {enLinea ? (
-                                <BotonAccion accion={verificarPagoEnCulqi} campos={{ pagoId: pago!.id }} variant="outline" size="sm">
-                                  Verificar en Culqi
-                                </BotonAccion>
-                              ) : (
-                                <BotonAccion accion={resolverPago} campos={{ inscripcionId: x.id, decision: "aprobar" }} size="sm">
-                                  Confirmar
-                                </BotonAccion>
-                              )}
+                              <BotonAccion accion={resolverPago} campos={{ inscripcionId: x.id, decision: "aprobar" }} size="sm">
+                                Confirmar
+                              </BotonAccion>
                             </>
                           ) : comp ? (
                             <a href={`/comprobantes/${comp.id}/pdf`} className="font-mono text-xs text-primary hover:underline">
@@ -249,7 +234,7 @@ export default async function AdminInscripcionesPage({ searchParams }: PageProps
             </thead>
             <tbody>
               {listaReembolsos.map((r) => {
-                const pagoReembolso = uno<{ estado: string; metodo: string; referencia_pasarela: string | null; inscripcion: unknown }>(r.pago);
+                const pagoReembolso = uno<{ estado: string; metodo: string; inscripcion: unknown }>(r.pago);
                 const ins = uno<{ estudiante: unknown; curso: unknown }>(pagoReembolso?.inscripcion);
                 const e = uno<Persona>(ins?.estudiante);
                 return (
@@ -268,28 +253,19 @@ export default async function AdminInscripcionesPage({ searchParams }: PageProps
                           <BotonAccion accion={resolverReembolso} campos={{ id: r.id, decision: "rechazar" }} variant="outline" size="sm">
                             Rechazar
                           </BotonAccion>{" "}
-                          <BotonAccion accion={resolverReembolso} campos={{ id: r.id, decision: "aprobar" }} confirmar="¿Aprobar el reembolso? Si la devolución es manual, deberás confirmar cuando hayas entregado el dinero." size="sm">
+                          <BotonAccion accion={resolverReembolso} campos={{ id: r.id, decision: "aprobar" }} confirmar="¿Aprobar el reembolso? Luego deberás confirmar cuando hayas devuelto el dinero al estudiante." size="sm">
                             Aprobar
                           </BotonAccion>
                         </>
                       ) : r.estado === "APROBADO" && (pagoReembolso?.estado === "APROBADO" || pagoReembolso?.estado === "REEMBOLSADO") ? (
-                        <>
-                          {pagoReembolso.estado === "APROBADO" && pagoReembolso.metodo === "CULQI" && pagoReembolso.referencia_pasarela?.startsWith("chr_") && (
-                            <>
-                              <BotonAccion accion={resolverReembolso} campos={{ id: r.id, decision: "reintentar" }} variant="outline" size="sm">
-                                Reintentar en Culqi
-                              </BotonAccion>{" "}
-                            </>
-                          )}
-                          <BotonAccion
-                            accion={resolverReembolso}
-                            campos={{ id: r.id, decision: "manual" }}
-                            confirmar="¿Ya devolviste el dinero al estudiante (por ejemplo desde CulqiPanel)? El pago quedará como reembolsado."
-                            size="sm"
-                          >
-                            Devuelto a mano
-                          </BotonAccion>
-                        </>
+                        <BotonAccion
+                          accion={resolverReembolso}
+                          campos={{ id: r.id, decision: "manual" }}
+                          confirmar="¿Ya devolviste el dinero al estudiante por Yape o Plin? El pago quedará como reembolsado."
+                          size="sm"
+                        >
+                          Devuelto a mano
+                        </BotonAccion>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}

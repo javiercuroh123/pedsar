@@ -15,7 +15,7 @@ export interface DatosPdfComprobante {
   subtotal: number;
   descuento: number;
   total: number;
-  /** Etiqueta del pago, p. ej. «Culqi · Tarjeta» (etiquetaPago). */
+  /** Etiqueta del pago («Yape» o «Plin»). */
   pago: string;
   referencia: string | null;
 }

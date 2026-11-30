@@ -17,7 +17,7 @@ const SECCIONES = [
     t: "2. Datos que recopilamos",
     p: [
       "Datos de identificación y contacto (nombres, apellidos, DNI, correo y celular), datos académicos (inscripciones, asistencia, calificaciones y certificados) y datos de facturación.",
-      "No almacenamos los datos de tus tarjetas: los pagos se procesan en pasarelas certificadas (Culqi, Izipay o Niubiz).",
+      "Los pagos se registran mediante el número de operación y la constancia de transferencia en Yape o Plin; la plataforma no solicita ni almacena claves ni datos de tarjetas bancarias.",
     ],
   },
   {

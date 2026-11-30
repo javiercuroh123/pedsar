@@ -17,9 +17,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { uno } from "@/features/academico/consultas";
 import { copiarEstructura, datosPlantilla, estructuraPlantilla } from "@/features/academico/plantillas-comun";
-import { conciliarPago, confirmarPago, type ResultadoConciliacion } from "@/features/matricula/confirmar-pago";
-import { notificarAdministradores, notificarUsuario as notificar } from "@/features/notificaciones/enviar";
-import { getPasarela } from "@/lib/pagos";
+import { confirmarPago } from "@/features/matricula/confirmar-pago";
+import { notificarUsuario as notificar } from "@/features/notificaciones/enviar";
 import { celularOpcional, type EstadoFormulario } from "@/features/usuarios/esquemas";
 
 /**
@@ -391,25 +390,22 @@ type PagoReembolsable = {
   metodo: string;
   monto: number;
   estado: string;
-  referencia_pasarela: string | null;
   inscripcion: unknown;
 };
 
 /**
- * HU-50 · Reembolsos. «aprobar» o «rechazar» una solicitud (una sola vez: la fila se
- * toma con una actualización condicionada). Los cargos de Culqi (tarjeta o Yape) se
- * devuelven en la pasarela por lo que se pagó; si Culqi falla, el reembolso queda
- * APROBADO y el administrador puede «reintentar» o marcarlo como devuelto a «manual».
- * Los pagos directos (y las órdenes de billetera) se devuelven a mano.
+ * HU-47 · Reembolsos. «aprobar» o «rechazar» una solicitud (una sola vez: la fila se
+ * toma con una actualización condicionada). Los pagos por Yape o Plin se devuelven
+ * directamente al estudiante y luego el administrador registra la entrega («manual»).
  */
 export async function resolverReembolso(formData: FormData): Promise<EstadoFormulario> {
   const usuario = await admin();
   const id = z.coerce.number().int().parse(formData.get("id"));
-  const decision = z.enum(["aprobar", "rechazar", "reintentar", "manual"]).parse(formData.get("decision"));
+  const decision = z.enum(["aprobar", "rechazar", "manual"]).parse(formData.get("decision"));
   const db = createAdminClient();
   const { data: r } = await db
     .from("reembolsos")
-    .select("id, estado, motivo, monto, pago:pagos(id, inscripcion_id, metodo, monto, estado, referencia_pasarela, inscripcion:inscripciones(estudiante_id))")
+    .select("id, estado, motivo, monto, pago:pagos(id, inscripcion_id, metodo, monto, estado, inscripcion:inscripciones(estudiante_id))")
     .eq("id", id)
     .maybeSingle();
   const pago = uno<PagoReembolsable>(r?.pago);
@@ -417,31 +413,17 @@ export async function resolverReembolso(formData: FormData): Promise<EstadoFormu
   const yaAtendida = { ok: false, mensaje: "Esta solicitud ya fue atendida" };
   const estudiante = uno<{ estudiante_id: string }>(pago.inscripcion)?.estudiante_id;
 
-  // Toma la solicitud: si otro administrador (o un doble clic) ya la resolvió, no hace nada.
   const tomar = async (desde: EstadoReembolso, a: EstadoReembolso) => {
     const { data } = await db.from("reembolsos").update({ estado: a }).eq("id", id).eq("estado", desde).select("id").maybeSingle();
     return Boolean(data);
   };
   const cerrar = async (mensaje: string): Promise<EstadoFormulario> => {
     const { error } = await db.rpc("finalizar_reembolso", { p_reembolso: id, p_actor: usuario.id });
-    if (error) return { ok: false, mensaje: "No se pudo registrar el cierre. Si el dinero ya fue devuelto, usa «Marcar como devuelto» para registrar la entrega, sin repetir la transferencia." };
-    if (decision === "manual") await registrarActividad(usuario.id, "REEMBOLSO_MANUAL", { reembolso: id });
+    if (error) return { ok: false, mensaje: "No se pudo registrar el cierre. Si el dinero ya fue devuelto, usa «Devuelto a mano» para registrar la entrega, sin repetir la transferencia." };
+    await registrarActividad(usuario.id, "REEMBOLSO_MANUAL", { reembolso: id });
     revalidatePath("/admin", "layout");
     revalidatePath("/estudiante", "layout");
     return { ok: true, mensaje };
-  };
-  const enPasarela = pago.metodo === "CULQI" && Boolean(pago.referencia_pasarela?.startsWith("chr_"));
-  /** Devuelve en Culqi; null si salió bien o el motivo del fallo. */
-  const devolverEnCulqi = () =>
-    getPasarela("culqi")
-      .reembolsar(pago.referencia_pasarela!, Number(pago.monto), r.motivo)
-      .then((res) => (res.aprobado ? null : res.mensaje))
-      .catch((e: Error) => e.message);
-  const fallo = async (motivo: string) => {
-    await notificarAdministradores(`El reembolso ${id} no se pudo procesar en Culqi: ${motivo}. Reintenta o devuélvelo en CulqiPanel.`, "/admin/inscripciones?tab=reembolsos");
-    await registrarActividad(usuario.id, "REEMBOLSO_FALLIDO", { reembolso: id, motivo });
-    revalidatePath("/admin", "layout");
-    return { ok: false, mensaje: `Culqi no procesó el reembolso: ${motivo}. Puedes reintentar o marcarlo como devuelto a mano.` };
   };
 
   if (decision === "rechazar") {
@@ -456,52 +438,12 @@ export async function resolverReembolso(formData: FormData): Promise<EstadoFormu
     if (!(await tomar("SOLICITADO", "APROBADO"))) return yaAtendida;
     if (estudiante) await notificar(estudiante, "Tu solicitud de reembolso fue aprobada.", "/estudiante/pagos");
     await registrarActividad(usuario.id, "APROBAR_REEMBOLSO", { reembolso: id });
-    if (!enPasarela) {
-      // Aprobar autoriza la devolución; el dinero sigue pendiente de entrega.
-      revalidatePath("/admin", "layout");
-      return { ok: true, mensaje: "Reembolso aprobado: devuelve el dinero al estudiante." };
-    }
-    const motivo = await devolverEnCulqi();
-    if (motivo !== null) return fallo(motivo);
-    return cerrar("Reembolso procesado en Culqi");
-  }
-
-  // reintentar / manual: solo para un reembolso aprobado cuyo pago aún no se devolvió.
-  if (r.estado !== "APROBADO" || (pago.estado !== "APROBADO" && !(decision === "manual" && pago.estado === "REEMBOLSADO"))) return yaAtendida;
-  if (decision === "manual") {
-    return cerrar("Reembolso marcado como devuelto");
-  }
-  if (!enPasarela) return { ok: false, mensaje: "Este pago se devuelve a mano" };
-  const motivo = await devolverEnCulqi();
-  if (motivo !== null) return fallo(motivo);
-  return cerrar("Reembolso procesado en Culqi");
-}
-
-const MENSAJE_CONCILIACION: Record<ResultadoConciliacion, [boolean, string]> = {
-  CONFIRMADO: [true, "Pago verificado en Culqi: la matrícula quedó confirmada."],
-  YA_APROBADO: [true, "El pago ya estaba confirmado."],
-  DUPLICADO: [false, "Culqi registra un cobro duplicado: revísalo y reembolsa en CulqiPanel."],
-  SIN_CUPO: [false, "El pago está en Culqi, pero ya no hay cupo: hay que reembolsar al estudiante."],
-  NO_ENCONTRADO: [false, "No encontramos ese pago."],
-  NO_PAGADO: [false, "Culqi aún no registra este pago."],
-  MONTO_DISTINTO: [false, "El monto pagado en Culqi no coincide; revísalo en CulqiPanel."],
-  SIN_REFERENCIA: [false, "Este pago aún no tiene una orden ni un cargo en Culqi."],
-};
-
-/**
- * Conciliación manual de un pago en línea cuyo aviso no llegó: se pregunta a la API de
- * Culqi y solo se confirma si allí está pagado con el monto correcto.
- */
-export async function verificarPagoEnCulqi(formData: FormData): Promise<EstadoFormulario> {
-  const usuario = await admin();
-  const pagoId = z.uuid().parse(formData.get("pagoId"));
-  try {
-    const [ok, mensaje] = MENSAJE_CONCILIACION[await conciliarPago(pagoId, usuario.id)];
     revalidatePath("/admin", "layout");
-    return { ok, mensaje };
-  } catch (e) {
-    return { ok: false, mensaje: (e as Error).message };
+    return { ok: true, mensaje: "Reembolso aprobado: devuelve el dinero al estudiante." };
   }
+
+  if (r.estado !== "APROBADO" || (pago.estado !== "APROBADO" && pago.estado !== "REEMBOLSADO")) return yaAtendida;
+  return cerrar("Reembolso marcado como devuelto");
 }
 
 // ---------- Cupones (HU-32) ----------

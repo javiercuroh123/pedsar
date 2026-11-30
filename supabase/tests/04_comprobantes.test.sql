@@ -1,10 +1,10 @@
 -- =====================================================================
--- PEDSAR · Pruebas del pago en línea y del comprobante interno
+-- PEDSAR · Pruebas del pago por Yape / Plin y del comprobante interno
 -- HU-12 (comprobante en PDF), HU-30 (comprobantes del estudiante), RF-09
 -- =====================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(13);
 
 create schema pruebas;
 create function pruebas.como(p_usuario uuid) returns void language plpgsql as $$
@@ -26,12 +26,12 @@ insert into public.inscripciones (id, estudiante_id, curso_id) values
   ('e0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001'),
   ('e0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000001'),
   ('e0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000002');
--- Ana paga 144 (180 con 20 % de cupón) con tarjeta por Culqi y pide factura; Beto paga por Yape directo.
-insert into public.pagos (id, inscripcion_id, monto, metodo, medio, referencia_pasarela, datos_facturacion) values
-  ('f0000000-0000-4000-8000-000000000001', 'e0000000-0000-4000-8000-000000000001', 144, 'CULQI', 'TARJETA', 'chr_test_1',
+-- Ana paga 144 (180 con 20 % de cupón) por Yape y pide factura; Beto paga por Plin.
+insert into public.pagos (id, inscripcion_id, monto, metodo, numero_operacion, datos_facturacion) values
+  ('f0000000-0000-4000-8000-000000000001', 'e0000000-0000-4000-8000-000000000001', 144, 'YAPE', '00123456',
    '{"tipo":"FACTURA","ruc":"20123456789","razon_social":"ACME SAC"}');
 insert into public.pagos (id, inscripcion_id, monto, metodo) values
-  ('f0000000-0000-4000-8000-000000000002', 'e0000000-0000-4000-8000-000000000002', 180, 'YAPE');
+  ('f0000000-0000-4000-8000-000000000002', 'e0000000-0000-4000-8000-000000000002', 180, 'PLIN');
 
 -- ---------- Emisión al aprobarse el pago ----------
 select is((select count(*)::int from public.comprobantes where pago_id = 'f0000000-0000-4000-8000-000000000001'), 0,
@@ -41,11 +41,11 @@ select is((select count(*)::int from public.comprobantes where pago_id = 'f00000
   'Al aprobarse el pago se emite su comprobante');
 select results_eq(
   $$select serie, tipo::text, ruc, razon_social, cliente_nombre, cliente_documento, concepto, subtotal, descuento, total,
-           metodo::text, medio, referencia_pasarela
+           metodo::text, referencia_pasarela
       from public.comprobantes where pago_id = 'f0000000-0000-4000-8000-000000000001'$$,
   $$values ('CP01', 'FACTURA', '20123456789', 'ACME SAC', 'Ana Quispe', '71234567', 'Excel', 180.00::numeric, 36.00::numeric,
-            144.00::numeric, 'CULQI', 'TARJETA', 'chr_test_1')$$,
-  'El comprobante congela el cliente, el concepto, los importes y el medio de pago');
+            144.00::numeric, 'YAPE', '00123456')$$,
+  'El comprobante congela el cliente, el concepto, los importes, el método y el N.º de operación');
 select matches((select numero from public.comprobantes where pago_id = 'f0000000-0000-4000-8000-000000000001'), '^\d{6}$',
   'El número tiene 6 dígitos');
 
@@ -70,17 +70,10 @@ select is((select count(*)::int from public.comprobantes where pago_id = 'f00000
   'Un pago registrado ya aprobado también tiene comprobante');
 delete from public.pagos where id = 'f0000000-0000-4000-8000-000000000003';
 
--- ---------- Integridad de las referencias de la pasarela ----------
-select throws_ok($$insert into public.pagos (inscripcion_id, monto, metodo, referencia_pasarela)
-                   values ('e0000000-0000-4000-8000-000000000003', 100, 'CULQI', 'chr_test_1')$$,
-  '23505', null, 'Un mismo cargo de Culqi no respalda dos pagos');
-update public.pagos set orden_pasarela = 'ord_test_1' where id = 'f0000000-0000-4000-8000-000000000001';
-select throws_ok($$insert into public.pagos (inscripcion_id, monto, metodo, orden_pasarela)
-                   values ('e0000000-0000-4000-8000-000000000003', 100, 'CULQI', 'ord_test_1')$$,
-  '23505', null, 'Una misma orden de Culqi no respalda dos pagos');
-select throws_ok($$insert into public.pagos (inscripcion_id, monto, metodo, medio)
-                   values ('e0000000-0000-4000-8000-000000000003', 100, 'CULQI', 'EFECTIVO')$$,
-  '23514', null, 'Solo se aceptan los medios de la pasarela');
+-- ---------- Restricción de métodos en registrar_matricula ----------
+select throws_ok(
+  $$select * from public.registrar_matricula('a0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000002', 'CULQI', '', 100, '{"tipo":"BOLETA"}')$$,
+  '22023', 'Medio no disponible', 'registrar_matricula solo admite YAPE y PLIN');
 
 -- ---------- Quién ve cada comprobante (RLS) ----------
 select pruebas.como('a0000000-0000-4000-8000-000000000001');

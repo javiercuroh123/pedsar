@@ -2,7 +2,7 @@ import { generarPdfComprobante } from "@/features/matricula/pdf-comprobante";
 import { requireUsuario } from "@/lib/auth";
 import { etiquetaPago } from "@/lib/formato";
 import { createClient } from "@/lib/supabase/server";
-import type { MedioPago, MetodoPago } from "@/types/dominio";
+import type { MetodoPago } from "@/types/dominio";
 
 /**
  * HU-12 · HU-30 · Descarga del comprobante interno de pago: GET /comprobantes/41/pdf
@@ -17,10 +17,11 @@ export async function GET(_request: Request, ctx: RouteContext<"/comprobantes/[i
   const supabase = await createClient();
   const { data: c } = await supabase
     .from("comprobantes")
-    .select("id, serie, numero, fecha_emision, tipo, cliente_nombre, cliente_documento, ruc, razon_social, concepto, subtotal, descuento, total, metodo, medio, referencia_pasarela")
+    .select("id, serie, numero, fecha_emision, tipo, cliente_nombre, cliente_documento, ruc, razon_social, concepto, subtotal, descuento, total, metodo, referencia_pasarela, pago:pagos(numero_operacion)")
     .eq("id", id)
     .maybeSingle();
   if (!c) return new Response("Comprobante no encontrado", { status: 404 });
+  const pagoRel = Array.isArray(c.pago) ? c.pago[0] : c.pago;
 
   const pdf = await generarPdfComprobante({
     serie: c.serie,
@@ -32,8 +33,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/comprobantes/[i
     subtotal: Number(c.subtotal ?? c.total ?? 0),
     descuento: Number(c.descuento ?? 0),
     total: Number(c.total ?? 0),
-    pago: c.metodo ? etiquetaPago(c.metodo as MetodoPago, c.medio as MedioPago | null) : "—",
-    referencia: c.referencia_pasarela,
+    pago: c.metodo ? etiquetaPago(c.metodo as MetodoPago) : "—",
+    referencia: pagoRel?.numero_operacion ?? c.referencia_pasarela,
   });
 
   return new Response(Buffer.from(pdf), {

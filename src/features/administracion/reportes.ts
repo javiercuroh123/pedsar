@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { uno } from "@/features/academico/consultas";
 import { etiquetaPago } from "@/lib/formato";
-import type { MedioPago, MetodoPago, Modalidad } from "@/types/dominio";
+import type { MetodoPago, Modalidad } from "@/types/dominio";
 
 export interface FilaReporte {
   cursoId: string;
@@ -12,7 +12,7 @@ export interface FilaReporte {
   inscritos: number;
   confirmados: number;
   ingresos: number;
-  /** Ingresos por medio de pago, con la etiqueta de etiquetaPago («Culqi · Tarjeta», «Yape»…). */
+  /** Ingresos por método de pago («Yape» o «Plin»). */
   porMetodo: Record<string, number>;
 }
 
@@ -56,7 +56,7 @@ export async function generarReporte(desde: string, hasta: string, cursoId?: str
   if (cursoId) cursos = cursos.eq("id", cursoId);
   let ins = supabase
     .from("inscripciones")
-    .select("curso_id, estado, fecha_inscripcion, pagos(monto, metodo, medio, estado, fecha_pago)")
+    .select("curso_id, estado, fecha_inscripcion, pagos(monto, metodo, estado, fecha_pago)")
     .neq("estado", "CANCELADA")
     .gte("fecha_inscripcion", `${desde}T00:00:00-05:00`)
     .lte("fecha_inscripcion", `${hasta}T23:59:59-05:00`);
@@ -79,9 +79,9 @@ export async function generarReporte(desde: string, hasta: string, cursoId?: str
   ]);
   const filas = (listaIns ?? []) as FilaInscripcion[];
   const pagoAprobado = (f: FilaInscripcion) => {
-    const p = uno<{ monto: number; metodo: MetodoPago; medio: MedioPago | null; estado: string; fecha_pago?: string | null }>(f.pagos);
+    const p = uno<{ monto: number; metodo: MetodoPago; estado: string; fecha_pago?: string | null }>(f.pagos);
     return p?.estado === "APROBADO"
-      ? { monto: Number(p.monto), metodo: etiquetaPago(p.metodo, p.medio), fechaPago: p.fecha_pago ?? null }
+      ? { monto: Number(p.monto), metodo: etiquetaPago(p.metodo), fechaPago: p.fecha_pago ?? null }
       : null;
   };
 

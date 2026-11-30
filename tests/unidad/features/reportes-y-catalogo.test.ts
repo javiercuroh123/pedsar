@@ -68,22 +68,21 @@ describe("reporte general del administrador (RF-10 · HU-20)", () => {
     expect(r.curso).toBeNull();
   });
 
-  it("separa los ingresos del pago en línea por medio de los pagos directos", async () => {
+  it("separa los ingresos aprobados por método de pago (Yape y Plin)", async () => {
     responder({
       cursos: { data: [{ id: "c1", titulo: "Excel", modalidad: "VIRTUAL", cupo_maximo: 30 }] },
       inscripciones: {
         data: [
-          inscripcion("c1", "CONFIRMADA", "2026-09-10T10:00:00-05:00", { monto: "144.00", metodo: "CULQI", medio: "YAPE", estado: "APROBADO" }),
-          inscripcion("c1", "CONFIRMADA", "2026-09-11T10:00:00-05:00", { monto: "180.00", metodo: "CULQI", medio: "TARJETA", estado: "APROBADO" }),
+          inscripcion("c1", "CONFIRMADA", "2026-09-10T10:00:00-05:00", { monto: "144.00", metodo: "PLIN", estado: "APROBADO" }),
+          inscripcion("c1", "CONFIRMADA", "2026-09-11T10:00:00-05:00", { monto: "180.00", metodo: "YAPE", estado: "APROBADO" }),
           inscripcion("c1", "CONFIRMADA", "2026-09-12T10:00:00-05:00", { monto: "100.00", metodo: "YAPE", estado: "APROBADO" }),
         ],
       },
       perfiles: { count: 1 },
     });
     const r = await generarReporte("2026-09-01", "2026-09-30");
-    expect(entorno.servidor.de("inscripciones")[0].columnas).toContain("medio");
-    expect(r.porCurso[0].porMetodo).toEqual({ "Culqi · Yape": 144, "Culqi · Tarjeta": 180, Yape: 100 });
-    expect(r.porMetodo.map((m) => m.metodo)).toEqual(["Culqi · Tarjeta", "Culqi · Yape", "Yape"]);
+    expect(r.porCurso[0].porMetodo).toEqual({ Plin: 144, Yape: 280 });
+    expect(r.porMetodo.map((m) => m.metodo)).toEqual(["Yape", "Plin"]);
   });
 
   it("imputa el ingreso mensual según fecha_pago en hora de Perú para coincidir con el panel principal", async () => {

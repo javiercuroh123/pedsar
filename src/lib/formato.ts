@@ -1,5 +1,5 @@
 import { reservaVencida } from "@/config/matricula";
-import type { EstadoCurso, EstadoInscripcion, EstadoPago, MedioPago, MetodoPago, Modalidad, Nivel, Rol, TipoSesion } from "@/types/dominio";
+import type { EstadoCurso, EstadoInscripcion, EstadoPago, MetodoPago, Modalidad, Nivel, Rol, TipoSesion } from "@/types/dominio";
 
 // Todas las fechas se muestran en hora de Perú, aunque el servidor corra en UTC.
 const ZONA = "America/Lima";
@@ -66,37 +66,21 @@ export const ETIQUETA_NIVEL: Record<Nivel, string> = {
 };
 
 export const ETIQUETA_METODO: Record<MetodoPago, string> = {
-  CULQI: "Pago en línea (Culqi)",
-  IZIPAY: "Tarjeta (Izipay)",
-  NIUBIZ: "Tarjeta (Niubiz)",
   YAPE: "Yape",
   PLIN: "Plin",
 };
 
-export const ETIQUETA_MEDIO: Record<MedioPago, string> = {
-  TARJETA: "Tarjeta",
-  YAPE: "Yape",
-  BILLETERA: "Billetera (Plin u otra)",
-  BANCA_MOVIL: "Banca móvil",
-  AGENTE: "Agente o bodega",
-};
+/** Etiqueta legible del método de pago («Yape» o «Plin»). */
+export const etiquetaPago = (metodo: MetodoPago | string) =>
+  ETIQUETA_METODO[metodo as MetodoPago] ?? metodo;
 
-/** «Culqi · Tarjeta» para el pago en línea con su medio; el nombre del método en los demás casos. */
-export const etiquetaPago = (metodo: MetodoPago, medio: MedioPago | null | undefined) =>
-  metodo === "CULQI" && medio ? `Culqi · ${ETIQUETA_MEDIO[medio]}` : ETIQUETA_METODO[metodo];
-
-/** Situación de un pago directo (Yape / Plin) pendiente, vista por el estudiante. */
+/** Situación de un pago por Yape / Plin pendiente, vista por el estudiante. */
 export function situacionPagoPendiente(
-  pago: { metodo?: MetodoPago; reportado_en: string | null; observacion: string | null },
+  pago: { metodo?: MetodoPago | string; reportado_en: string | null; observacion: string | null },
   inscripcion: { estado: string; vence_en: string | null },
 ) {
   if (pago.reportado_en) return { texto: "pago en validación", accion: "Ver pago" };
   if (reservaVencida(inscripcion)) return { texto: "tu reserva venció", accion: "Ver detalle" };
-  if (pago.metodo === "CULQI") {
-    return pago.observacion
-      ? { texto: "tu último intento de pago no se aprobó", accion: "Reintentar pago" }
-      : { texto: "falta pagar en línea", accion: "Pagar en línea" };
-  }
   if (pago.observacion) return { texto: "revisa la observación de tu pago", accion: "Corregir pago" };
   return { texto: "falta registrar tu pago", accion: "Registrar pago" };
 }
@@ -298,7 +282,6 @@ function valorDetalleAuditoria(clave: string, valor: unknown): string {
   if (["desde", "hasta", "fecha"].includes(clave) && /^\d{4}-\d{2}-\d{2}$/.test(texto)) return formatearFecha(texto);
   if (clave === "estado") return ETIQUETA_ESTADO[texto] ?? texto;
   if (clave === "metodo") return ETIQUETA_METODO[texto as MetodoPago] ?? texto;
-  if (clave === "medio") return ETIQUETA_MEDIO[texto as MedioPago] ?? texto;
   if (clave === "rol") return ETIQUETA_ROL[texto as Rol] ?? texto;
   if (clave === "destino") return texto === "gerencia" ? "Gerencia" : texto === "propia" ? "Propia" : texto;
   if (clave === "proveedor" && texto === "google") return "Google";

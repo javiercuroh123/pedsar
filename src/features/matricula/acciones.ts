@@ -12,17 +12,17 @@ import { celularOpcional, type EstadoFormulario } from "@/features/usuarios/esqu
 import { registrarActividad } from "@/lib/auditoria";
 import { requireRol } from "@/lib/auth";
 import { programarCorreo } from "@/lib/email";
-import { correoInscripcionPorPagar, correoInscripcionRegistrada } from "@/lib/email/plantillas";
+import { correoInscripcionRegistrada } from "@/lib/email/plantillas";
 import { publicEnv } from "@/lib/env";
-import { pagoManualHabilitado, pasarelaActiva } from "@/lib/pagos";
+import { pagoManualHabilitado } from "@/lib/pagos";
 import { ETIQUETA_METODO, formatearFechaHora, formatearSoles, hoyISO } from "@/lib/formato";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const inscripcionSchema = z.object({
   cursoId: z.uuid(),
-  // CULQI: pago en línea (tarjeta, Yape, billeteras); YAPE / PLIN: pago directo validado por el administrador.
-  metodo: z.enum(["CULQI", "YAPE", "PLIN"], "Elige cómo pagar"),
+  // YAPE / PLIN: pago validado por el administrador.
+  metodo: z.enum(["YAPE", "PLIN"], "Elige cómo pagar"),
   cupon: z.string().trim().toUpperCase().optional(),
   telefono: celularOpcional,
   documento: z.string().trim().max(12).optional(),
@@ -79,19 +79,16 @@ export async function validarCupon(codigo: string, cursoId: string): Promise<Res
 }
 
 /**
- * HU-07 · Inscripción a cursos · HU-12 · Pagos en línea.
+ * HU-07 · Inscripción a cursos · HU-12 · Pagos por Yape o Plin.
  * Crea la inscripción PENDIENTE (el trigger de BD valida el cupo, HU-17) y su
- * pago PENDIENTE con el monto final. El pago en línea se hace después, en
- * «Pagos» (pago-en-linea.ts); el directo por Yape / Plin lo valida el administrador.
+ * pago PENDIENTE con el monto final, que el administrador valida tras registrarse la operación.
  */
 export async function inscribirse(formData: FormData) {
   const estudiante = await requireRol("estudiante");
   const datos = inscripcionSchema.parse(Object.fromEntries(formData));
-  const enLinea = datos.metodo === "CULQI";
-  const noDisponible = enLinea
-    ? !pasarelaActiva() && "El pago en línea aún no está disponible"
-    : !pagoManualHabilitado() && "El pago directo por Yape o Plin no está disponible";
-  if (noDisponible) redirect(`/estudiante/cursos?error=${encodeURIComponent(noDisponible)}`);
+  if (!pagoManualHabilitado()) {
+    redirect(`/estudiante/cursos?error=${encodeURIComponent("El pago por Yape o Plin no está disponible")}`);
+  }
   const supabase = await createClient();
 
   const { data: curso } = await supabase
@@ -156,28 +153,23 @@ export async function inscribirse(formData: FormData) {
   }
 
   // HU-21 · Confirmación de la inscripción con el plazo de la reserva y cómo pagar.
-  const comun = {
-    nombre: estudiante.nombres || "estudiante",
-    curso: curso.titulo,
-    codigo: inscripcion.codigo,
-    monto: formatearSoles(monto),
-    venceEn: inscripcion.vence_en ? formatearFechaHora(inscripcion.vence_en) : `${PLAZO_PAGO_HORAS} horas`,
-    url: `${publicEnv.NEXT_PUBLIC_SITE_URL}/estudiante/pagos${enLinea ? `?pagar=${inscripcion.codigo}` : ""}`,
-  };
   programarCorreo({
     para: estudiante.correo,
-    ...(enLinea
-      ? correoInscripcionPorPagar(comun)
-      : correoInscripcionRegistrada({
-          ...comun,
-          app: datos.metodo === "YAPE" ? "Yape" : "Plin",
-          celular: EMPRESA.pagoDirecto.celular,
-          titular: EMPRESA.pagoDirecto.titular,
-        })),
+    ...correoInscripcionRegistrada({
+      nombre: estudiante.nombres || "estudiante",
+      curso: curso.titulo,
+      codigo: inscripcion.codigo,
+      monto: formatearSoles(monto),
+      venceEn: inscripcion.vence_en ? formatearFechaHora(inscripcion.vence_en) : `${PLAZO_PAGO_HORAS} horas`,
+      url: `${publicEnv.NEXT_PUBLIC_SITE_URL}/estudiante/pagos`,
+      app: datos.metodo === "YAPE" ? "Yape" : "Plin",
+      celular: EMPRESA.pagoDirecto.celular,
+      titular: EMPRESA.pagoDirecto.titular,
+    }),
   });
 
   revalidatePath("/estudiante", "layout");
-  redirect(enLinea ? `/estudiante/pagos?pagar=${inscripcion.codigo}` : `/estudiante/pagos?inscripcion=${inscripcion.codigo}`);
+  redirect(`/estudiante/pagos?inscripcion=${inscripcion.codigo}`);
 }
 
 const pagoManualSchema = z.object({
@@ -218,7 +210,7 @@ export async function registrarPagoManual(_: EstadoFormulario, formData: FormDat
     return { ok: false, mensaje: "Tu reserva venció. Vuelve a inscribirte y registra el pago en la nueva inscripción." };
   }
   if (pago.estado !== "PENDIENTE" || inscripcion.estado !== "PENDIENTE") return { ok: false, mensaje: "Este pago ya fue validado" };
-  if (pago.metodo !== "YAPE" && pago.metodo !== "PLIN") return { ok: false, mensaje: "Este pago se procesa por la pasarela" };
+  if (pago.metodo !== "YAPE" && pago.metodo !== "PLIN") return { ok: false, mensaje: "Método de pago no admitido" };
 
   // Pagos e inscripciones solo los escribe el servidor (sin políticas de actualización para estudiantes).
   const db = createAdminClient();

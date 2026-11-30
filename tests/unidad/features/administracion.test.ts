@@ -19,16 +19,13 @@ import {
   programarRolTemporal,
   resolverPago,
   resolverReembolso,
-  verificarPagoEnCulqi,
 } from "@/features/administracion/acciones";
-import { conciliarPago, confirmarPago } from "@/features/matricula/confirmar-pago";
+import { confirmarPago } from "@/features/matricula/confirmar-pago";
 import { requireRol } from "@/lib/auth";
 import { conSesion, entorno, formulario, Redireccion, responder, UUID } from "../../apoyo/entorno";
 
 vi.mock("@/lib/auth", () => import("../../apoyo/auth-falso"));
-vi.mock("@/features/matricula/confirmar-pago", () => ({ confirmarPago: vi.fn(async () => "CONFIRMADO"), conciliarPago: vi.fn() }));
-const pasarela = vi.hoisted(() => ({ reembolsar: vi.fn() }));
-vi.mock("@/lib/pagos", async (original) => ({ ...(await original<typeof import("@/lib/pagos")>()), getPasarela: () => pasarela }));
+vi.mock("@/features/matricula/confirmar-pago", () => ({ confirmarPago: vi.fn(async () => "CONFIRMADO") }));
 
 const auditadas = () => entorno.admin.de("registro_actividad").map((c) => (c.valores as { accion: string }).accion);
 
@@ -248,78 +245,40 @@ describe("validación de pagos (CU «Validar comprobantes»)", () => {
   });
 });
 
-describe("reembolsos (HU-31 · HU-50)", () => {
+describe("reembolsos (HU-47)", () => {
   const reembolso = (estado = "SOLICITADO", pago: Record<string, unknown> = {}) => ({
     data: {
       id: 9,
       estado,
       motivo: "No puedo asistir",
-      // Lo que pidió el estudiante no manda: se devuelve lo que pagó.
       monto: 500,
-      pago: { id: UUID.pago, inscripcion_id: UUID.inscripcion, metodo: "YAPE", monto: 144, estado: "APROBADO", referencia_pasarela: null, inscripcion: { estudiante_id: UUID.estudiante }, ...pago },
+      pago: { id: UUID.pago, inscripcion_id: UUID.inscripcion, metodo: "YAPE", monto: 144, estado: "APROBADO", inscripcion: { estudiante_id: UUID.estudiante }, ...pago },
     },
   });
-  const CULQI = { metodo: "CULQI", referencia_pasarela: "chr_1" };
   const TOMADA = { data: { id: 9 } };
-  const avisosAdmin = () => entorno.admin.de("notificaciones").flatMap((c) => [c.valores].flat()) as { usuario_id: string; mensaje: string }[];
 
-  it("aprobar un pago directo mantiene el dinero pendiente hasta confirmar la devolución", async () => {
+  it("aprobar un pago mantiene el dinero pendiente hasta confirmar la devolución", async () => {
     conSesion("administrador");
     responder({}, { "reembolsos.select": reembolso(), "reembolsos.update": TOMADA });
     await expect(resolverReembolso(formulario({ id: "9", decision: "aprobar" }))).resolves.toMatchObject({ ok: true });
     expect(entorno.admin.de("reembolsos", "update")[0]).toMatchObject({ valores: { estado: "APROBADO" }, filtros: expect.arrayContaining([["eq", "id", 9], ["eq", "estado", "SOLICITADO"]]) });
-    expect(pasarela.reembolsar).not.toHaveBeenCalled();
     expect(entorno.admin.de("pagos", "update")).toHaveLength(0);
     expect(entorno.admin.de("inscripciones", "update")).toHaveLength(0);
     expect(entorno.admin.de("notificaciones")[0].valores).toMatchObject({ mensaje: "Tu solicitud de reembolso fue aprobada." });
     expect(auditadas()).toEqual(["APROBAR_REEMBOLSO"]);
   });
 
-  it("un cargo de Culqi (tarjeta o Yape) se devuelve en la pasarela por lo que se pagó", async () => {
-    conSesion("administrador");
-    responder({}, { "reembolsos.select": reembolso("SOLICITADO", CULQI), "reembolsos.update": TOMADA });
-    pasarela.reembolsar.mockResolvedValueOnce({ aprobado: true, referencia: "ref_1", mensaje: "ok", respuesta: {} });
-    await expect(resolverReembolso(formulario({ id: "9", decision: "aprobar" }))).resolves.toMatchObject({ ok: true });
-    expect(pasarela.reembolsar).toHaveBeenCalledWith("chr_1", 144, "No puedo asistir");
-    expect(entorno.admin.de("rpc:finalizar_reembolso")[0].valores).toEqual({ p_reembolso: 9, p_actor: UUID.admin });
-  });
-
-  it.each([
-    ["Culqi lo rechaza", () => pasarela.reembolsar.mockResolvedValueOnce({ aprobado: false, referencia: null, mensaje: "Monto inválido", respuesta: {} })],
-    ["Culqi no responde", () => pasarela.reembolsar.mockRejectedValueOnce(new Error("No pudimos conectar con la pasarela de pagos"))],
-  ])("si %s, queda aprobado para reintentar o devolver a mano, y se avisa", async (_, preparar) => {
-    conSesion("administrador");
-    responder({}, { "reembolsos.select": reembolso("SOLICITADO", CULQI), "reembolsos.update": TOMADA, perfiles: { data: [{ id: UUID.admin }] } });
-    preparar();
-    await expect(resolverReembolso(formulario({ id: "9", decision: "aprobar" }))).resolves.toMatchObject({ ok: false, mensaje: expect.stringContaining("Culqi no procesó") });
-    expect(entorno.admin.de("reembolsos", "update")).toHaveLength(1);
-    expect(entorno.admin.de("pagos", "update")).toHaveLength(0);
-    expect(entorno.admin.de("inscripciones", "update")).toHaveLength(0);
-    expect(avisosAdmin()).toContainEqual(expect.objectContaining({ usuario_id: UUID.admin, mensaje: expect.stringContaining("no se pudo procesar") }));
-    expect(auditadas()).toContain("REEMBOLSO_FALLIDO");
-  });
-
   it("una solicitud ya atendida no se procesa dos veces", async () => {
     conSesion("administrador");
-    responder({}, { "reembolsos.select": reembolso("SOLICITADO", CULQI), "reembolsos.update": { data: null } });
+    responder({}, { "reembolsos.select": reembolso("SOLICITADO"), "reembolsos.update": { data: null } });
     await expect(resolverReembolso(formulario({ id: "9", decision: "aprobar" }))).resolves.toEqual({ ok: false, mensaje: "Esta solicitud ya fue atendida" });
-    expect(pasarela.reembolsar).not.toHaveBeenCalled();
     expect(entorno.admin.de("pagos")).toHaveLength(0);
   });
 
-  it("un reembolso aprobado que falló en Culqi se puede reintentar", async () => {
+  it("marcar como devuelto a mano cierra el reembolso en la BD", async () => {
     conSesion("administrador");
-    responder({}, { "reembolsos.select": reembolso("APROBADO", CULQI), "reembolsos.update": TOMADA });
-    pasarela.reembolsar.mockResolvedValueOnce({ aprobado: true, referencia: "ref_2", mensaje: "ok", respuesta: {} });
-    await expect(resolverReembolso(formulario({ id: "9", decision: "reintentar" }))).resolves.toMatchObject({ ok: true });
-    expect(entorno.admin.de("rpc:finalizar_reembolso")[0].valores).toEqual({ p_reembolso: 9, p_actor: UUID.admin });
-  });
-
-  it("o marcarse como devuelto a mano (por ejemplo desde CulqiPanel)", async () => {
-    conSesion("administrador");
-    responder({}, { "reembolsos.select": reembolso("APROBADO", CULQI), "reembolsos.update": TOMADA });
+    responder({}, { "reembolsos.select": reembolso("APROBADO"), "reembolsos.update": TOMADA });
     await expect(resolverReembolso(formulario({ id: "9", decision: "manual" }))).resolves.toMatchObject({ ok: true });
-    expect(pasarela.reembolsar).not.toHaveBeenCalled();
     expect(entorno.admin.de("rpc:finalizar_reembolso")[0].valores).toEqual({ p_reembolso: 9, p_actor: UUID.admin });
     expect(entorno.admin.de("inscripciones", "update")).toHaveLength(0);
     expect(auditadas()).toEqual(["REEMBOLSO_MANUAL"]);
@@ -330,7 +289,6 @@ describe("reembolsos (HU-31 · HU-50)", () => {
     responder({}, { "reembolsos.select": reembolso("APROBADO", { estado: "REEMBOLSADO" }) });
     await expect(resolverReembolso(formulario({ id: "9", decision: "manual" }))).resolves.toMatchObject({ ok: true });
     expect(entorno.admin.de("rpc:finalizar_reembolso")).toHaveLength(1);
-    expect(pasarela.reembolsar).not.toHaveBeenCalled();
   });
 
   it("no informa una devolución registrada si falla el cierre en la BD", async () => {
@@ -340,9 +298,9 @@ describe("reembolsos (HU-31 · HU-50)", () => {
     expect(auditadas()).not.toContain("REEMBOLSO_MANUAL");
   });
 
-  it("reintentar o marcar a mano solo valen para reembolsos aprobados", async () => {
+  it("marcar a mano solo vale para reembolsos aprobados", async () => {
     conSesion("administrador");
-    responder({}, { "reembolsos.select": reembolso("SOLICITADO", CULQI) });
+    responder({}, { "reembolsos.select": reembolso("SOLICITADO") });
     await expect(resolverReembolso(formulario({ id: "9", decision: "manual" }))).resolves.toEqual({ ok: false, mensaje: "Esta solicitud ya fue atendida" });
     expect(entorno.admin.de("pagos")).toHaveLength(0);
   });
@@ -357,27 +315,6 @@ describe("reembolsos (HU-31 · HU-50)", () => {
     responder();
     await expect(resolverReembolso(formulario({ id: "9", decision: "aprobar" }))).resolves.toEqual({ ok: false, mensaje: "No encontramos la solicitud" });
     expect(entorno.admin.de("reembolsos", "update")).toHaveLength(0);
-  });
-});
-
-describe("verificar en Culqi un pago en línea cuyo aviso no llegó", () => {
-  it("concilia con la API y explica el resultado", async () => {
-    conSesion("administrador");
-    vi.mocked(conciliarPago).mockResolvedValueOnce("CONFIRMADO");
-    await expect(verificarPagoEnCulqi(formulario({ pagoId: UUID.pago }))).resolves.toEqual({ ok: true, mensaje: "Pago verificado en Culqi: la matrícula quedó confirmada." });
-    expect(conciliarPago).toHaveBeenCalledWith(UUID.pago, UUID.admin);
-
-    vi.mocked(conciliarPago).mockResolvedValueOnce("NO_PAGADO");
-    await expect(verificarPagoEnCulqi(formulario({ pagoId: UUID.pago }))).resolves.toEqual({ ok: false, mensaje: "Culqi aún no registra este pago." });
-
-    vi.mocked(conciliarPago).mockRejectedValueOnce(new Error("No pudimos conectar con la pasarela de pagos"));
-    await expect(verificarPagoEnCulqi(formulario({ pagoId: UUID.pago }))).resolves.toEqual({ ok: false, mensaje: "No pudimos conectar con la pasarela de pagos" });
-  });
-
-  it("solo el administrador", async () => {
-    conSesion("estudiante");
-    await expect(verificarPagoEnCulqi(formulario({ pagoId: UUID.pago }))).rejects.toBeInstanceOf(Redireccion);
-    expect(conciliarPago).not.toHaveBeenCalled();
   });
 });
 

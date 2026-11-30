@@ -6,13 +6,11 @@ import { conSesion, ejecutarTareas, entorno, formulario, Redireccion, responder,
 
 vi.mock("@/lib/auth", () => import("../../apoyo/auth-falso"));
 
-const disponibilidad = vi.hoisted(() => ({ pasarela: true, manual: true }));
-vi.mock("@/lib/pagos", async (original) => ({
-  ...(await original<typeof import("@/lib/pagos")>()),
-  pasarelaActiva: () => disponibilidad.pasarela,
+const disponibilidad = vi.hoisted(() => ({ manual: true }));
+vi.mock("@/lib/pagos", () => ({
   pagoManualHabilitado: () => disponibilidad.manual,
 }));
-beforeEach(() => Object.assign(disponibilidad, { pasarela: true, manual: true }));
+beforeEach(() => Object.assign(disponibilidad, { manual: true }));
 vi.mock("@/features/matricula/confirmar-pago", () => ({ confirmarPago: vi.fn(async () => "CONFIRMADO") }));
 
 const CUPON_VIGENTE = { id: 7, porcentaje_descuento: "20.00", fecha_vigencia: "2999-12-31", usos_maximos: null, activo: true };
@@ -80,12 +78,12 @@ describe("matrícula y pago atómicos", () => {
   it("crea ambos registros mediante una sola transacción y después notifica", async () => {
     conSesion("estudiante");
     responder({ cursos: curso }, { "rpc:registrar_matricula": matricula });
-    await expect(inscribirse(datos({ metodo: "CULQI", comprobante: "FACTURA", ruc: "20605615521", razonSocial: "Empresa SAC" }))).rejects.toEqual(new Redireccion("/estudiante/pagos?pagar=MAT-AB12CD34"));
-    expect(entorno.admin.de("rpc:registrar_matricula")[0].valores).toEqual({ p_estudiante: UUID.estudiante, p_curso: UUID.curso, p_metodo: "CULQI", p_cupon: "", p_monto: 180, p_facturacion: { tipo: "FACTURA", ruc: "20605615521", razon_social: "Empresa SAC" } });
+    await expect(inscribirse(datos({ metodo: "PLIN", comprobante: "FACTURA", ruc: "20605615521", razonSocial: "Empresa SAC" }))).rejects.toEqual(new Redireccion("/estudiante/pagos?inscripcion=MAT-AB12CD34"));
+    expect(entorno.admin.de("rpc:registrar_matricula")[0].valores).toEqual({ p_estudiante: UUID.estudiante, p_curso: UUID.curso, p_metodo: "PLIN", p_cupon: "", p_monto: 180, p_facturacion: { tipo: "FACTURA", ruc: "20605615521", razon_social: "Empresa SAC" } });
     expect(entorno.servidor.de("inscripciones", "insert")).toHaveLength(0);
     expect(entorno.admin.de("pagos", "insert")).toHaveLength(0);
     await ejecutarTareas();
-    expect(console.info).toHaveBeenCalledWith(expect.stringContaining("Completa el pago"));
+    expect(console.info).toHaveBeenCalledWith(expect.stringContaining("Reservamos tu cupo"));
   });
   it.each([["P0001", "El curso ya no tiene cupos disponibles"], ["23505", "Ya estás inscrito en este curso"], ["22023", "El precio cambió"], ["XX000", "No se pudo registrar la matrícula y su pago. Inténtalo de nuevo."]])("no envía confirmación si falla la transacción: %s", async (code, mensaje) => {
     conSesion("estudiante");
@@ -116,9 +114,9 @@ describe("matrícula y pago atómicos", () => {
     expect(entorno.admin.de("rpc:registrar_matricula")[0].valores).toMatchObject({ p_monto: 0, p_cupon: "BECA" });
     expect(confirmarPago).toHaveBeenCalledWith(UUID.pago, { actor: UUID.estudiante });
   });
-  it.each([["CULQI", "pasarela"], ["YAPE", "manual"]] as const)("rechaza %s si está deshabilitado", async (metodo, clave) => {
-    conSesion("estudiante"); disponibilidad[clave] = false;
-    await expect(inscribirse(datos({ metodo }))).rejects.toMatchObject({ destino: expect.stringContaining("error=") });
+  it("rechaza la inscripción si el pago por Yape o Plin está deshabilitado", async () => {
+    conSesion("estudiante"); disponibilidad.manual = false;
+    await expect(inscribirse(datos({ metodo: "YAPE" }))).rejects.toMatchObject({ destino: expect.stringContaining("error=") });
     expect(entorno.admin.consultas).toHaveLength(0);
   });
   it("vuelve al catálogo si no existe el curso", async () => {
@@ -167,7 +165,7 @@ describe("registro del pago manual por Yape / Plin", () => {
     ["no es del estudiante (RLS)", { data: null }, "No encontramos ese pago"],
     ["ya venció la reserva", pago({}, { vence_en: "2020-01-01T00:00:00Z" }), "Tu reserva venció. Vuelve a inscribirte y registra el pago en la nueva inscripción."],
     ["ya fue validado", pago({ estado: "APROBADO" }), "Este pago ya fue validado"],
-    ["es de la pasarela", pago({ metodo: "CULQI" }), "Este pago se procesa por la pasarela"],
+    ["tiene método no admitido", pago({ metodo: "OTRO" }), "Método de pago no admitido"],
   ])("no se registra si el pago %s", async (_, respuesta, mensaje) => {
     conSesion("estudiante");
     responder({ pagos: respuesta });

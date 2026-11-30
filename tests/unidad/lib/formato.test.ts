@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   ETIQUETA_ESTADO,
-  ETIQUETA_MEDIO,
   ETIQUETA_METODO,
   etiquetaAccionAuditoria,
   etiquetaPago,
@@ -64,11 +63,11 @@ describe("nombres", () => {
   });
 });
 
-describe("etiquetas y situación del pago directo", () => {
+describe("etiquetas y situación del pago por Yape y Plin", () => {
   it("tiene etiqueta para cada método y estado", () => {
     expect(ETIQUETA_METODO.YAPE).toBe("Yape");
+    expect(ETIQUETA_METODO.PLIN).toBe("Plin");
     expect(ETIQUETA_ESTADO.VENCIDO).toBe("Vencido");
-    expect(ETIQUETA_MEDIO.BILLETERA).toBe("Billetera (Plin u otra)");
   });
 
   it("traduce las acciones de auditoría y mantiene legibles los códigos nuevos", () => {
@@ -87,11 +86,9 @@ describe("etiquetas y situación del pago directo", () => {
     expect(formatearDetalleAuditoria(null)).toBe("—");
   });
 
-  it("nombra el pago en línea por su medio y el directo por su app", () => {
-    expect(etiquetaPago("CULQI", "TARJETA")).toBe("Culqi · Tarjeta");
-    expect(etiquetaPago("CULQI", "YAPE")).toBe("Culqi · Yape");
-    expect(etiquetaPago("CULQI", null)).toBe("Pago en línea (Culqi)");
-    expect(etiquetaPago("YAPE", null)).toBe("Yape");
+  it("nombra el pago por su app", () => {
+    expect(etiquetaPago("YAPE")).toBe("Yape");
+    expect(etiquetaPago("PLIN")).toBe("Plin");
   });
 
   it("indica qué le falta al estudiante, en orden de prioridad", () => {
@@ -101,12 +98,5 @@ describe("etiquetas y situación del pago directo", () => {
     expect(situacionPagoPendiente({ reportado_en: null, observacion: "Captura ilegible" }, vencida).texto).toBe("tu reserva venció");
     expect(situacionPagoPendiente({ reportado_en: null, observacion: "Captura ilegible" }, pendiente).accion).toBe("Corregir pago");
     expect(situacionPagoPendiente({ reportado_en: null, observacion: null }, pendiente).accion).toBe("Registrar pago");
-    // Pago en línea (Culqi): no se registra un N.º de operación, se paga desde «Pagos».
-    expect(situacionPagoPendiente({ metodo: "CULQI", reportado_en: null, observacion: null }, pendiente)).toEqual({ texto: "falta pagar en línea", accion: "Pagar en línea" });
-    expect(situacionPagoPendiente({ metodo: "CULQI", reportado_en: null, observacion: "Fondos insuficientes" }, pendiente)).toEqual({
-      texto: "tu último intento de pago no se aprobó",
-      accion: "Reintentar pago",
-    });
-    expect(situacionPagoPendiente({ metodo: "CULQI", reportado_en: null, observacion: null }, vencida).texto).toBe("tu reserva venció");
   });
 });

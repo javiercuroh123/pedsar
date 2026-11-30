@@ -4,7 +4,7 @@ Sistema web para **PEDSAR E.I.R.L.**: catálogo público, inscripción y pago en
 portales de estudiante e instructor, panel de administración y certificados digitales
 con código de verificación pública.
 
-## Stack (Tabla 6 del proyecto)
+## Stack (Tabla 7 del proyecto)
 
 | Área | Tecnología |
 |---|---|
@@ -12,7 +12,7 @@ con código de verificación pública.
 | Framework | Next.js 16 (App Router) + React 19 |
 | Estilos / UI | TailwindCSS 4 + shadcn/ui |
 | Base de datos y servicios | Supabase: PostgreSQL, Auth (roles), Storage |
-| Pagos | Culqi · Izipay · Niubiz (Yape y Plin) — intercambiables |
+| Pagos | Yape y Plin (validación administrativa y comprobante en PDF) |
 | Correos | Resend |
 | Analítica | Google Analytics 4 (+ Meta Pixel) |
 | Hosting / monitoreo | Vercel + Sentry |
@@ -57,13 +57,12 @@ src/
     auth/confirm/                    Enlaces de verificación de Supabase Auth
     estudiante/  instructor/  admin/ Portales por rol (cada layout valida el rol)
     cuenta/                          Perfil, notificaciones, nueva contraseña (todos los roles)
-    api/pagos/webhook/[proveedor]/   Confirmación de pagos desde la pasarela
     api/salud/                       Health check para monitoreo
   features/                          Lógica por paquete del diagrama de clases
     usuarios/  catalogo/  matricula/  certificacion/
   lib/
     supabase/  (client, server, proxy, admin)
-    pagos/     Interfaz PasarelaPago + Culqi / Izipay / Niubiz
+    pagos/     Habilitación de cobro por Yape y Plin
     email/     Resend + plantillas
     auth.ts    getUsuarioActual, requireUsuario, requireRol
     auditoria.ts  certificados.ts  formato.ts  env.ts
@@ -99,61 +98,25 @@ Todas las pantallas del prototipo están implementadas y conectadas a Supabase:
 - **Cuenta:** perfil con foto, contraseña, exportación de datos (JSON) y notificaciones.
 - Modo claro/oscuro, alto contraste y tamaño de fuente ajustable (RNF-08).
 
-**Pagos en línea (HU-12, RF-09):** con Culqi. Al inscribirse se crea la inscripción PENDIENTE,
-que reserva el cupo 48 horas (`PLAZO_PAGO_HORAS`), y el estudiante paga en «Pagos» con Culqi
-Checkout Custom:
-
-- **Tarjeta o Yape:** el checkout entrega un token y el servidor crea el cargo
-  (`src/features/matricula/pago-en-linea.ts`). Si el banco pide 3DS, el navegador ejecuta Culqi3DS
-  y el servidor reintenta. Un rechazo no cancela la inscripción: se puede reintentar.
-- **Plin, otras billeteras, banca móvil o agentes:** el servidor crea una orden que vence junto con
-  la reserva. Culqi avisa por webhook (`/api/pagos/webhook/culqi?clave=…`) y el servidor **consulta
-  la orden en la API** y compara el monto antes de confirmar. Nunca confía en el contenido del aviso.
-- Todas las vías confirman con `confirmarPago()` (`src/features/matricula/confirmar-pago.ts`),
-  que es idempotente.
-- Un segundo cobro sobre un pago ya aprobado se avisa al administrador para reembolsarlo, y un
-  aviso repetido nunca revive un pago reembolsado.
-- Si el aviso no llega, el pago se concilia consultando la API: al volver a abrir el pago, o con
-  «Verificar en Culqi» en «Inscripciones y pagos».
-- Los reembolsos aprobados de cargos de Culqi se devuelven en la pasarela por el monto pagado.
-  Si Culqi falla, el administrador puede reintentar o marcarlo como devuelto a mano.
-- Si Culqi no responde, el estudiante puede cambiar al pago directo por Yape o Plin sin perder la
-  reserva.
-- Un cupón del 100 % confirma la matrícula sin cobro.
-- Sin `NEXT_PUBLIC_CULQI_PUBLIC_KEY`, `CULQI_SECRET_KEY` y `CULQI_WEBHOOK_SECRET`, el pago en línea
-  aparece como «Próximamente».
-
-**Pago directo (contingencia de la Tabla 12):** Yape o Plin al celular de `src/config/empresa.ts`.
-El estudiante registra el N.º de operación y la captura (bucket privado `vouchers`), y el
-administrador confirma, observa o rechaza en «Inscripciones y pagos». Se apaga con
-`PAGO_MANUAL_HABILITADO=false`.
+**Pagos por Yape y Plin (HU-12, RF-09):** al inscribirse se crea la inscripción PENDIENTE, que
+reserva el cupo 48 horas (`PLAZO_PAGO_HORAS`). El estudiante realiza la transferencia al celular
+configurado en `src/config/empresa.ts`, registra el N.º de operación y la captura opcional (bucket
+privado `vouchers`), y el administrador confirma, observa o rechaza en «Inscripciones y pagos». Un
+cupón del 100 % confirma la matrícula sin cobro. Se habilita con `PAGO_MANUAL_HABILITADO=true`,
+`NEXT_PUBLIC_PAGO_DIRECTO_CELULAR` y `NEXT_PUBLIC_PAGO_DIRECTO_TITULAR`.
 
 **Vencimiento:** si no se paga a tiempo, la inscripción deja de contar en el cupo y una tarea de
 pg_cron (cada 15 min) la cancela, marca el pago como VENCIDO y avisa al estudiante. Una inscripción
 cancelada no impide volver a inscribirse.
 
-**Comprobante de pago (HU-30):** al aprobarse un pago, por cualquier vía, un trigger de la BD
-emite el comprobante interno `CP01-000001`:
+**Comprobante de pago (HU-30):** al aprobarse un pago, un trigger de la BD emite el comprobante
+interno `CP01-000001`:
 
 - Congela el cliente (o el RUC y la razón social si pidió factura), el curso, los importes con el
-  cupón, el medio y la referencia de Culqi.
+  cupón, el método (Yape o Plin) y el N.º de operación.
 - El PDF se genera al vuelo en `/comprobantes/[id]/pdf` y lo enlazan «Pagos» y el correo de
   confirmación.
-- Lleva la nota de que **no reemplaza la boleta o factura electrónica SUNAT**, que está pendiente
-  (HU-31).
-
-**Prueba real de Culqi:**
-
-1. En CulqiPanel (entorno de integración), copia `pk_test_…` y `sk_test_…` a `.env.local` y a
-   Vercel (Preview).
-2. Define `CULQI_WEBHOOK_SECRET`.
-3. En Eventos → Webhooks, registra `order.status.changed` y `charge.creation.succeeded` hacia
-   `https://<staging>/api/pagos/webhook/culqi?clave=<CULQI_WEBHOOK_SECRET>`.
-4. Prueba estos medios:
-   - Visa `4111 1111 1111 1111` (09/30, CVV 123): aprobada.
-   - Visa con 3DS `4456 5300 0000 1096` (07/30, CVV 111).
-   - Yape `900 000 001` con cualquier código de 6 dígitos.
-   - Una billetera por orden.
+- Lleva la nota de que **no reemplaza la boleta o factura electrónica SUNAT**, que se emite aparte.
 
 **Certificados (HU-11):** se emiten a quien rinde todas las evaluaciones con nota final ≥ 13/20 y
 asiste al 75 % de las sesiones dictadas (`src/config/academico.ts`; la función

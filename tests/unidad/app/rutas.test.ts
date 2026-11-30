@@ -5,7 +5,6 @@ import { GET as volverDeGoogle } from "@/app/auth/google/route";
 import { GET as exportarAuditoria } from "@/app/admin/auditoria/exportar/route";
 import { GET as exportarReporte } from "@/app/admin/reportes/exportar/route";
 import { GET as salud } from "@/app/api/salud/route";
-import { POST as webhook } from "@/app/api/pagos/webhook/[proveedor]/route";
 import { GET as pdfCertificado } from "@/app/certificados/[codigo]/pdf/route";
 import { GET as pdfComprobante } from "@/app/comprobantes/[id]/pdf/route";
 import { GET as exportarDatos } from "@/app/cuenta/exportar/route";
@@ -17,105 +16,8 @@ import { conSesion, entorno, Redireccion, responder, UUID } from "../../apoyo/en
 
 vi.mock("@/lib/auth", () => import("../../apoyo/auth-falso"));
 
-// El webhook exige la clave secreta; se fija antes de importar la ruta.
-const { pasarelaFalsa, confirmarPagoFalso } = vi.hoisted(() => {
-  process.env.CULQI_WEBHOOK_SECRET = "secreto-de-prueba";
-  return {
-    pasarelaFalsa: {
-      leerWebhook: vi.fn((cuerpo: string): { tipo: "orden" | "cargo"; id: string } | null => ({ tipo: "orden", id: JSON.parse(cuerpo).data.id })),
-      consultar: vi.fn(),
-    },
-    confirmarPagoFalso: vi.fn(async () => "CONFIRMADO"),
-  };
-});
-vi.mock("@/lib/pagos", async (original) => ({ ...(await original<typeof import("@/lib/pagos")>()), getPasarela: () => pasarelaFalsa }));
-vi.mock("@/features/matricula/confirmar-pago", () => ({ confirmarPago: confirmarPagoFalso }));
-
 const contexto = <T,>(params: T) => ({ params: Promise.resolve(params) }) as never;
 const pedido = (ruta: string, init?: RequestInit) => new NextRequest(`https://pedsar.test${ruta}`, init as never);
-
-describe("webhook de pagos verificado contra la pasarela (secuencia de pago, pasos 19-22)", () => {
-  const aviso = (clave: string | null = "secreto-de-prueba", cuerpo = '{"type":"order.status.changed","data":{"id":"ord_1"}}') =>
-    pedido(`/api/pagos/webhook/culqi${clave === null ? "" : `?clave=${clave}`}`, { method: "POST", body: cuerpo });
-  const culqi = contexto({ proveedor: "culqi" });
-  const PAGADA = { estado: "PAGADO", pagoId: UUID.pago, montoCentimos: 14400, medio: "BILLETERA", referencia: "ord_1", respuesta: { id: "ord_1" } };
-  const PAGO = { data: { id: UUID.pago, monto: 144 } };
-
-  it("rechaza proveedores desconocidos y avisos sin la clave secreta correcta", async () => {
-    expect((await webhook(pedido("/x", { method: "POST", body: "{}" }), contexto({ proveedor: "paypal" }))).status).toBe(404);
-    expect((await webhook(aviso(null), culqi)).status).toBe(401);
-    expect((await webhook(aviso("otra-clave"), culqi)).status).toBe(401);
-    expect(pasarelaFalsa.consultar).not.toHaveBeenCalled();
-    expect(entorno.admin.consultas).toHaveLength(0);
-  });
-
-  it("sin secreto configurado no acepta ningún aviso", async () => {
-    vi.stubEnv("CULQI_WEBHOOK_SECRET", "");
-    vi.resetModules();
-    const { POST } = await import("@/app/api/pagos/webhook/[proveedor]/route");
-    expect((await POST(aviso(""), culqi)).status).toBe(401);
-    vi.unstubAllEnvs();
-  });
-
-  it("ignora los eventos que no indican una orden o un cargo", async () => {
-    pasarelaFalsa.leerWebhook.mockReturnValueOnce(null);
-    const r = await webhook(aviso(), culqi);
-    expect(await r.json()).toEqual({ recibido: true });
-    expect(pasarelaFalsa.consultar).not.toHaveBeenCalled();
-  });
-
-  it("confirma el pago solo después de consultar la orden en la API y comprobar el monto (con cupón)", async () => {
-    pasarelaFalsa.consultar.mockResolvedValueOnce(PAGADA);
-    responder({}, { pagos: PAGO });
-    expect((await webhook(aviso(), culqi)).status).toBe(200);
-    expect(pasarelaFalsa.consultar).toHaveBeenCalledWith({ tipo: "orden", id: "ord_1" });
-    expect(entorno.admin.de("pagos")[0].filtros).toEqual([["eq", "id", UUID.pago]]);
-    expect(confirmarPagoFalso).toHaveBeenCalledWith(UUID.pago, { referencia: "ord_1", medio: "BILLETERA", respuesta: { id: "ord_1" }, actor: null });
-  });
-
-  it("sin la referencia del pago en la metadata, lo busca por la orden", async () => {
-    pasarelaFalsa.consultar.mockResolvedValueOnce({ ...PAGADA, pagoId: null });
-    responder({}, { pagos: PAGO });
-    await webhook(aviso(), culqi);
-    expect(entorno.admin.de("pagos")[0].filtros).toEqual([["eq", "orden_pasarela", "ord_1"]]);
-    expect(confirmarPagoFalso).toHaveBeenCalledTimes(1);
-  });
-
-  it("no confirma un pago cuyo monto no coincide y lo deja en la auditoría", async () => {
-    pasarelaFalsa.consultar.mockResolvedValueOnce({ ...PAGADA, montoCentimos: 14000 });
-    responder({}, { pagos: PAGO });
-    expect((await webhook(aviso(), culqi)).status).toBe(200);
-    expect(confirmarPagoFalso).not.toHaveBeenCalled();
-    expect(entorno.admin.de("registro_actividad")[0].valores).toMatchObject({ accion: "PAGO_MONTO_DISTINTO", detalle: { esperado: 14400, recibido: 14000 } });
-  });
-
-  it.each(["PENDIENTE", "EXPIRADO", "RECHAZADO"])("no confirma una orden %s", async (estado) => {
-    pasarelaFalsa.consultar.mockResolvedValueOnce({ ...PAGADA, estado });
-    expect((await webhook(aviso(), culqi)).status).toBe(200);
-    expect(confirmarPagoFalso).not.toHaveBeenCalled();
-  });
-
-  it("no confirma pagos que no existen", async () => {
-    pasarelaFalsa.consultar.mockResolvedValueOnce(PAGADA);
-    responder({}, { pagos: { data: null } });
-    expect((await webhook(aviso(), culqi)).status).toBe(200);
-    expect(confirmarPagoFalso).not.toHaveBeenCalled();
-  });
-
-  it("si la BD falla al confirmar, responde 500 para que Culqi reintente", async () => {
-    pasarelaFalsa.consultar.mockResolvedValueOnce(PAGADA);
-    responder({}, { pagos: PAGO });
-    confirmarPagoFalso.mockRejectedValueOnce(new Error("No se pudo aprobar el pago: conexión perdida"));
-    const r = await webhook(aviso(), culqi);
-    expect(r.status).toBe(500);
-  });
-
-  it("si no puede consultar la pasarela responde 500 para que Culqi reintente", async () => {
-    pasarelaFalsa.consultar.mockRejectedValueOnce(new Error("No pudimos conectar con la pasarela de pagos"));
-    expect((await webhook(aviso(), culqi)).status).toBe(500);
-    expect(confirmarPagoFalso).not.toHaveBeenCalled();
-  });
-});
 
 describe("PDF del comprobante: GET /comprobantes/[id]/pdf", () => {
   const COMPROBANTE = {
@@ -132,9 +34,9 @@ describe("PDF del comprobante: GET /comprobantes/[id]/pdf", () => {
     subtotal: "180.00",
     descuento: "36.00",
     total: "144.00",
-    metodo: "CULQI",
-    medio: "TARJETA",
-    referencia_pasarela: "chr_test_1",
+    metodo: "YAPE",
+    referencia_pasarela: null,
+    pago: { numero_operacion: "00123456" },
   };
 
   it("pide iniciar sesión", async () => {
@@ -157,7 +59,9 @@ describe("PDF del comprobante: GET /comprobantes/[id]/pdf", () => {
     expect(r.headers.get("content-disposition")).toBe('attachment; filename="comprobante-CP01-000123.pdf"');
     expect(r.headers.get("cache-control")).toBe("private, no-store");
     const { texto } = await leerPdf(new Uint8Array(await r.arrayBuffer()));
-    expect(texto.replace(/\s+/g, " ")).toContain("Culqi · Tarjeta");
+    const plano = texto.replace(/\s+/g, " ");
+    expect(plano).toContain("Yape");
+    expect(plano).toContain("00123456");
   });
 });
 

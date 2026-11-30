@@ -15,7 +15,7 @@ export const EMPRESA = {
   correo: process.env.NEXT_PUBLIC_EMPRESA_CORREO?.trim() || "informes@pedsar.pe",
   horario: process.env.NEXT_PUBLIC_EMPRESA_HORARIO?.trim() || "Lunes a viernes de 9:00 a 18:00 · Sábados de 9:00 a 13:00",
   /**
-   * Cobro directo por Yape / Plin mientras se activa la pasarela (Tabla 12 del proyecto).
+   * Cuenta de Yape / Plin de la empresa para el cobro de matrículas.
    * Configurable por variables de entorno NEXT_PUBLIC_PAGO_DIRECTO_CELULAR y NEXT_PUBLIC_PAGO_DIRECTO_TITULAR.
    */
   pagoDirecto: {

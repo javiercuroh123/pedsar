@@ -1,12 +1,11 @@
 import { BadgeCheckIcon, Clock3Icon, SparklesIcon, WalletIcon } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { BotonTema, MenuAccesibilidad } from "@/components/preferencias";
-import { pasarelaActiva } from "@/lib/pagos";
 
 export default function LayoutAuth({ children }: LayoutProps<"/">) {
   const VENTAJAS = [
     { icono: BadgeCheckIcon, texto: "Certificados con código verificable" },
-    { icono: WalletIcon, texto: pasarelaActiva() ? "Paga con tarjeta, Yape o Plin" : "Paga con Yape o Plin" },
+    { icono: WalletIcon, texto: "Paga con Yape o Plin" },
     { icono: Clock3Icon, texto: "Accede a tus clases 24/7" },
   ];
   return (

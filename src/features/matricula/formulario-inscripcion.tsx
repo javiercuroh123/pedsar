@@ -6,7 +6,6 @@ import {
   AwardIcon,
   CheckIcon,
   CircleCheckIcon,
-  CreditCardIcon,
   LockIcon,
   ReceiptIcon,
   ShieldCheckIcon,
@@ -28,11 +27,10 @@ import { formatearSoles } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { inscribirse, validarCupon } from "./acciones";
 
-// Pago en línea con Culqi (si hay llaves) y pago directo por Yape / Plin validado por el administrador (contingencia).
+// Pago por Yape o Plin validado por el administrador.
 const METODOS = [
-  { valor: "CULQI", titulo: "Pago en línea", detalle: "Tarjeta, Yape, Plin u otras billeteras", icono: CreditCardIcon, color: "from-brand-600 to-brand-800" },
-  { valor: "YAPE", titulo: "Yape directo", detalle: "Validación manual", icono: SmartphoneIcon, color: "from-[#742284] to-[#9b3cb0]" },
-  { valor: "PLIN", titulo: "Plin directo", detalle: "Validación manual", icono: SmartphoneIcon, color: "from-[#00a7b8] to-[#00c7a0]" },
+  { valor: "YAPE", titulo: "Yape", detalle: "Pago desde la app Yape", icono: SmartphoneIcon, color: "from-[#742284] to-[#9b3cb0]" },
+  { valor: "PLIN", titulo: "Plin", detalle: "Pago desde la app Plin", icono: SmartphoneIcon, color: "from-[#00a7b8] to-[#00c7a0]" },
 ] as const;
 
 const PASOS = ["Datos", "Pago", "Confirmación"];
@@ -42,18 +40,14 @@ interface Props {
   perfil: { nombres: string; apellidos: string; correo: string; telefono: string | null; documento: string | null };
   cupoLibre: number;
   cupoMaximo: number;
-  /** Culqi configurado: se ofrece el pago en línea. */
-  pasarelaActiva: boolean;
-  /** Pago directo por Yape / Plin habilitado (PAGO_MANUAL_HABILITADO). */
+  /** Pago por Yape / Plin habilitado (PAGO_MANUAL_HABILITADO). */
   pagoManual: boolean;
 }
 
-export function FormularioInscripcion({ curso, perfil, cupoLibre, cupoMaximo, pasarelaActiva, pagoManual }: Props) {
-  const disponible = (valor: string) => (valor === "CULQI" ? pasarelaActiva : pagoManual);
+export function FormularioInscripcion({ curso, perfil, cupoLibre, cupoMaximo, pagoManual }: Props) {
   const [paso, setPaso] = useState(1);
-  const [metodo, setMetodo] = useState<string>(pasarelaActiva ? "CULQI" : "YAPE");
-  const enLinea = metodo === "CULQI";
-  const sinMedios = !pasarelaActiva && !pagoManual;
+  const [metodo, setMetodo] = useState<string>("YAPE");
+  const sinMedios = !pagoManual;
   const [comprobante, setComprobante] = useState<"BOLETA" | "FACTURA">("BOLETA");
   const [cupon, setCupon] = useState<{ codigo: string; porcentaje: number } | null>(null);
   const [textoCupon, setTextoCupon] = useState("");
@@ -205,13 +199,13 @@ export function FormularioInscripcion({ curso, perfil, cupoLibre, cupoMaximo, pa
             <fieldset className="rounded-2xl border bg-card p-6 shadow-xs">
               <legend className="sr-only">Método de pago</legend>
               <h2 className="text-lg font-semibold">Método de pago</h2>
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                {METODOS.filter((m) => m.valor === "CULQI" || pagoManual).map((m) => (
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                {METODOS.map((m) => (
                   <label
                     key={m.valor}
                     className={cn(
                       "relative flex flex-col gap-2 rounded-xl border p-4 transition-all duration-200 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-                      !disponible(m.valor)
+                      !pagoManual
                         ? "cursor-not-allowed opacity-60"
                         : metodo === m.valor
                           ? "cursor-pointer border-primary bg-brand-50 ring-1 ring-primary dark:bg-brand-500/10"
@@ -223,7 +217,7 @@ export function FormularioInscripcion({ curso, perfil, cupoLibre, cupoMaximo, pa
                       name="metodo"
                       value={m.valor}
                       checked={metodo === m.valor}
-                      disabled={!disponible(m.valor)}
+                      disabled={!pagoManual}
                       onChange={() => setMetodo(m.valor)}
                       className="sr-only"
                     />
@@ -231,7 +225,7 @@ export function FormularioInscripcion({ curso, perfil, cupoLibre, cupoMaximo, pa
                       <m.icono className="size-4.5" />
                     </span>
                     <span className="text-sm font-semibold">{m.titulo}</span>
-                    <span className="text-xs text-muted-foreground">{disponible(m.valor) ? m.detalle : "Próximamente"}</span>
+                    <span className="text-xs text-muted-foreground">{pagoManual ? m.detalle : "Próximamente"}</span>
                     {metodo === m.valor && (
                       <span className="animar-escala absolute top-3 right-3 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground">
                         <CheckIcon className="size-3" />
@@ -243,12 +237,6 @@ export function FormularioInscripcion({ curso, perfil, cupoLibre, cupoMaximo, pa
               <div className="mt-6 space-y-2 rounded-xl bg-muted/60 p-4 text-sm text-muted-foreground" aria-live="polite">
                 {sinMedios ? (
                   <p>Por ahora no hay medios de pago disponibles. Escríbenos a {EMPRESA.correo} para inscribirte.</p>
-                ) : enLinea ? (
-                  <p>
-                    Al confirmar, tu cupo queda reservado por {PLAZO_PAGO_HORAS} horas y pasas a pagar{" "}
-                    <b className="text-foreground tabular-nums">{formatearSoles(total)}</b> con tarjeta, Yape, Plin u otra billetera. Tu matrícula se
-                    confirma en cuanto se aprueba el pago.
-                  </p>
                 ) : (
                   <>
                     <p>
@@ -318,7 +306,7 @@ export function FormularioInscripcion({ curso, perfil, cupoLibre, cupoMaximo, pa
                 <ArrowLeftIcon /> Atrás
               </Button>
               <BotonEnviar pendiente="Procesando…" className="h-11 px-6 text-[0.95rem]" disabled={sinMedios}>
-                <LockIcon /> {enLinea ? "Continuar al pago" : "Confirmar inscripción"} · {formatearSoles(total)}
+                <LockIcon /> Confirmar inscripción · {formatearSoles(total)}
               </BotonEnviar>
             </div>
           </div>
