@@ -63,7 +63,7 @@ export default async function CuentaPerfilPage({ searchParams }: PageProps<"/cue
             />
             {insignias && (
               <section className="rounded-2xl border bg-card p-6 shadow-xs">
-                <div className="mb-4 flex items-center justify-between gap-3">
+                <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <h2 className="font-semibold">Mis insignias</h2>
                   <Link href="/estudiante/logros" className="text-sm font-medium text-primary hover:underline">
                     Ver logros y ranking
