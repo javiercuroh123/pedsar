@@ -37,6 +37,30 @@ export interface ResenaPublica {
   fecha: string;
 }
 
+export interface TemaTemarioPublico {
+  id: number;
+  titulo: string;
+  orden: number;
+}
+
+export interface ModuloTemarioPublico {
+  id: number;
+  titulo: string;
+  descripcion: string | null;
+  orden: number;
+  contenidos: TemaTemarioPublico[];
+}
+
+interface FilaTemarioPublico {
+  modulo_id: number;
+  modulo_titulo: string;
+  modulo_descripcion: string | null;
+  modulo_orden: number;
+  contenido_id: number | null;
+  contenido_titulo: string | null;
+  contenido_orden: number | null;
+}
+
 export type OrdenCatalogo = "relevancia" | "inicio" | "precio-asc" | "precio-desc";
 
 export interface FiltrosCatalogo {
@@ -176,6 +200,27 @@ export async function listarCursosPublicados(filtros: FiltrosCatalogo = {}): Pro
   return filtros.limite ? cursos.slice(0, filtros.limite) : cursos;
 }
 
+/** Agrupa el RPC sin incorporar URL, tipos de archivo ni rutas de Storage al modelo público. */
+function agruparTemarioPublico(filas: FilaTemarioPublico[]): ModuloTemarioPublico[] {
+  const modulos = new Map<number, ModuloTemarioPublico>();
+  for (const fila of filas) {
+    const modulo = modulos.get(fila.modulo_id) ?? {
+      id: fila.modulo_id,
+      titulo: fila.modulo_titulo,
+      descripcion: fila.modulo_descripcion,
+      orden: fila.modulo_orden,
+      contenidos: [],
+    };
+    if (fila.contenido_id !== null && fila.contenido_titulo !== null && fila.contenido_orden !== null) {
+      modulo.contenidos.push({ id: fila.contenido_id, titulo: fila.contenido_titulo, orden: fila.contenido_orden });
+    }
+    modulos.set(modulo.id, modulo);
+  }
+  return [...modulos.values()]
+    .map((modulo) => ({ ...modulo, contenidos: modulo.contenidos.sort((a, b) => a.orden - b.orden || a.id - b.id) }))
+    .sort((a, b) => a.orden - b.orden || a.id - b.id);
+}
+
 // HU-06 · Detalle de curso
 export async function obtenerCursoPorSlug(slug: string) {
   const supabase = await createClient();
@@ -193,7 +238,7 @@ export async function obtenerCursoPorSlug(slug: string) {
   if (error) throw new Error(`Curso: ${error.message}`);
   if (!data) return null;
 
-  const [{ data: cupo }, { data: instructor }, notas, { data: resenas }, horarios] = await Promise.all([
+  const [{ data: cupo }, { data: instructor }, notas, { data: resenas }, horarios, temario] = await Promise.all([
     supabase.rpc("cupo_disponible", { p_curso: data.id }),
     data.instructor_id
       ? supabase.rpc("instructores_publicos", { p_ids: [data.instructor_id] }).maybeSingle()
@@ -201,6 +246,7 @@ export async function obtenerCursoPorSlug(slug: string) {
     calificaciones([data.id]),
     supabase.rpc("resenas_publicas", { p_curso: data.id, p_limite: 6 }),
     supabase.rpc("horarios_publicos", { p_cursos: [data.id] }),
+    supabase.rpc("temario_publico", { p_curso: data.id }),
   ]);
   if (horarios.error) throw new Error(`Horarios: ${horarios.error.message}`);
 
@@ -225,7 +271,11 @@ export async function obtenerCursoPorSlug(slug: string) {
     calificacion: notas.get(data.id) ?? null,
     resenas: ((resenas ?? []) as ResenaPublica[]).map((r) => ({ estrellas: r.estrellas, texto: r.texto, autor: r.autor, fecha: r.fecha })),
     instructor: instructor as { nombres: string; apellidos: string; especialidad: string | null; avatar_url: string | null; biografia: string | null; certificaciones?: string | null } | null,
-    modulos: [...((data.modulos ?? []) as { id: number; titulo: string; orden: number }[])].sort((a, b) => a.orden - b.orden),
+    modulos: temario.error
+      ? [...((data.modulos ?? []) as { id: number; titulo: string; orden: number }[])]
+          .sort((a, b) => a.orden - b.orden)
+          .map((modulo) => ({ ...modulo, descripcion: null, contenidos: [] }))
+      : agruparTemarioPublico(temario.data ?? []),
     sesiones: [
       ...(horarios.data ?? []),
     ].sort((a, b) => (a.fecha + a.hora_inicio).localeCompare(b.fecha + b.hora_inicio)),

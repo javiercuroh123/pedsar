@@ -136,7 +136,7 @@ export async function duplicarCurso(_: EstadoFormulario, formData: FormData): Pr
   const { data: original } = await supabase
     .from("cursos")
     .select(
-      "titulo, descripcion, imagen_url, nivel, modalidad, precio, cupo_maximo, duracion_horas, categoria_id, instructor_id, requisitos_previos, prerrequisito_curso_id, modulos(id, titulo, orden, contenidos(titulo, tipo, url_archivo, orden))",
+      "titulo, descripcion, imagen_url, nivel, modalidad, precio, cupo_maximo, duracion_horas, categoria_id, instructor_id, requisitos_previos, prerrequisito_curso_id, modulos(id, titulo, descripcion, orden, contenidos(titulo, tipo, url_archivo, orden, visible_en_temario))",
     )
     .eq("id", id)
     .single();
@@ -153,7 +153,7 @@ export async function duplicarCurso(_: EstadoFormulario, formData: FormData): Pr
   const ordenados = [...(modulos ?? [])].sort((a, b) => a.orden - b.orden);
   let materiales = 0;
   for (const m of ordenados) {
-    const { data: modulo } = await supabase.from("modulos").insert({ titulo: m.titulo, orden: m.orden, curso_id: copia.id }).select("id").single();
+    const { data: modulo } = await supabase.from("modulos").insert({ titulo: m.titulo, descripcion: m.descripcion, orden: m.orden, curso_id: copia.id }).select("id").single();
     const contenidos = m.contenidos ?? [];
     if (conContenidos && modulo && contenidos.length) {
       await supabase.from("contenidos").insert(contenidos.map((c) => ({ ...c, modulo_id: modulo.id })));

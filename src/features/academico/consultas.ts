@@ -230,11 +230,13 @@ export interface ContenidoAula {
   tipo: TipoContenido;
   url_archivo: string;
   orden: number;
+  visible_en_temario: boolean;
 }
 
 export interface ModuloAula {
   id: number;
   titulo: string;
+  descripcion: string | null;
   orden: number;
   contenidos: ContenidoAula[];
 }
@@ -244,7 +246,7 @@ export async function listarModulosConContenidos(cursoId: string): Promise<Modul
   const supabase = await createClient();
   const { data } = await supabase
     .from("modulos")
-    .select("id, titulo, orden, contenidos(id, titulo, tipo, url_archivo, orden)")
+    .select("id, titulo, descripcion, orden, contenidos(id, titulo, tipo, url_archivo, orden, visible_en_temario)")
     .eq("curso_id", cursoId)
     .order("orden");
   return ((data ?? []) as ModuloAula[]).map((m) => ({ ...m, contenidos: [...(m.contenidos ?? [])].sort((a, b) => a.orden - b.orden) }));

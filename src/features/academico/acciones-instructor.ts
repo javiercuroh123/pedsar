@@ -18,10 +18,16 @@ const staff = () => requireRol("instructor", "administrador");
 const fallo = (e: z.ZodError): EstadoFormulario => ({ ok: false, mensaje: e.issues[0]?.message ?? "Datos no válidos" });
 
 // ---------- Contenidos (HU-08 · HU-52 · HU-55) ----------
-const moduloSchema = z.object({ cursoId: z.uuid(), titulo: z.string().trim().min(3, "Escribe el título del módulo").max(160) });
+const descripcionModuloSchema = z.string().trim().max(1000, "La descripción no puede superar 1000 caracteres").optional();
+const moduloSchema = z.object({
+  cursoId: z.uuid(),
+  titulo: z.string().trim().min(3, "Escribe el título del módulo").max(160),
+  descripcion: descripcionModuloSchema,
+});
 const editarModuloSchema = z.object({
   id: z.coerce.number().int().positive(),
   titulo: z.string().trim().min(3, "Escribe el título del módulo").max(160),
+  descripcion: descripcionModuloSchema,
   orden: z.preprocess((v) => (v === "" || v === undefined ? undefined : v), z.coerce.number().int().min(1, "El orden debe ser al menos 1").optional()),
 });
 
@@ -31,7 +37,9 @@ export async function crearModulo(_: EstadoFormulario, formData: FormData): Prom
   if (!d.success) return fallo(d.error);
   const supabase = await createClient();
   const { count } = await supabase.from("modulos").select("id", { head: true, count: "exact" }).eq("curso_id", d.data.cursoId);
-  const { error } = await supabase.from("modulos").insert({ curso_id: d.data.cursoId, titulo: d.data.titulo, orden: (count ?? 0) + 1 });
+  const { error } = await supabase
+    .from("modulos")
+    .insert({ curso_id: d.data.cursoId, titulo: d.data.titulo, descripcion: d.data.descripcion || null, orden: (count ?? 0) + 1 });
   if (error) return { ok: false, mensaje: "No tienes permiso para editar este curso" };
   await registrarActividad(usuario.id, "CREAR_MODULO", { curso: d.data.cursoId, titulo: d.data.titulo });
   revalidatePath("/instructor/contenidos");
@@ -45,7 +53,7 @@ export async function editarModulo(_: EstadoFormulario, formData: FormData): Pro
   const supabase = await createClient();
   const { error } = await supabase
     .from("modulos")
-    .update({ titulo: d.data.titulo, ...(d.data.orden !== undefined && { orden: d.data.orden }) })
+    .update({ titulo: d.data.titulo, descripcion: d.data.descripcion || null, ...(d.data.orden !== undefined && { orden: d.data.orden }) })
     .eq("id", d.data.id);
   if (error) return { ok: false, mensaje: "No tienes permiso para editar este módulo" };
   await registrarActividad(usuario.id, "EDITAR_MODULO", { modulo: d.data.id, titulo: d.data.titulo });
@@ -61,11 +69,14 @@ export async function eliminarModulo(formData: FormData) {
   revalidatePath("/instructor/contenidos");
 }
 
+const visibleEnTemarioSchema = z.enum(["true", "false"]).default("true").transform((valor) => valor === "true");
+
 const contenidoSchema = z.object({
   moduloId: z.coerce.number().int(),
   titulo: z.string().trim().min(3, "Escribe el título").max(200),
   tipo: z.enum(["PDF", "VIDEO", "ENLACE"]),
   url: z.string().trim().min(1, "Adjunta un archivo o escribe la URL").max(1000),
+  visibleEnTemario: visibleEnTemarioSchema,
 });
 
 const editarContenidoSchema = z.object({
@@ -73,6 +84,7 @@ const editarContenidoSchema = z.object({
   titulo: z.string().trim().min(3, "Escribe el título").max(200),
   tipo: z.enum(["PDF", "VIDEO", "ENLACE"]),
   url: z.string().trim().min(1, "Adjunta un archivo o escribe la URL").max(1000),
+  visibleEnTemario: visibleEnTemarioSchema,
   orden: z.preprocess((v) => (v === "" || v === undefined ? undefined : v), z.coerce.number().int().min(1, "El orden debe ser al menos 1").optional()),
 });
 
@@ -103,7 +115,14 @@ export async function crearContenido(_: EstadoFormulario, formData: FormData): P
   const { count } = await supabase.from("contenidos").select("id", { head: true, count: "exact" }).eq("modulo_id", d.data.moduloId);
   const { error } = await supabase
     .from("contenidos")
-    .insert({ modulo_id: d.data.moduloId, titulo: d.data.titulo, tipo: tipoFinal, url_archivo: d.data.url, orden: (count ?? 0) + 1 });
+    .insert({
+      modulo_id: d.data.moduloId,
+      titulo: d.data.titulo,
+      tipo: tipoFinal,
+      url_archivo: d.data.url,
+      visible_en_temario: d.data.visibleEnTemario,
+      orden: (count ?? 0) + 1,
+    });
   if (error) return { ok: false, mensaje: "No se pudo guardar el contenido" };
   await registrarActividad(usuario.id, "SUBIR_CONTENIDO", { modulo: d.data.moduloId, titulo: d.data.titulo, tipo: tipoFinal });
   revalidatePath("/instructor/contenidos");
@@ -125,6 +144,7 @@ export async function editarContenido(_: EstadoFormulario, formData: FormData): 
       titulo: d.data.titulo,
       tipo: tipoFinal,
       url_archivo: d.data.url,
+      visible_en_temario: d.data.visibleEnTemario,
       ...(d.data.orden !== undefined && { orden: d.data.orden }),
     })
     .eq("id", d.data.id);

@@ -298,6 +298,7 @@ export type Database = {
           tipo: Database["public"]["Enums"]["tipo_contenido"]
           titulo: string
           url_archivo: string
+          visible_en_temario: boolean
         }
         Insert: {
           id?: never
@@ -306,6 +307,7 @@ export type Database = {
           tipo: Database["public"]["Enums"]["tipo_contenido"]
           titulo: string
           url_archivo: string
+          visible_en_temario?: boolean
         }
         Update: {
           id?: never
@@ -314,6 +316,7 @@ export type Database = {
           tipo?: Database["public"]["Enums"]["tipo_contenido"]
           titulo?: string
           url_archivo?: string
+          visible_en_temario?: boolean
         }
         Relationships: [
           {
@@ -1045,18 +1048,21 @@ export type Database = {
       modulos: {
         Row: {
           curso_id: string
+          descripcion: string | null
           id: number
           orden: number
           titulo: string
         }
         Insert: {
           curso_id: string
+          descripcion?: string | null
           id?: never
           orden?: number
           titulo: string
         }
         Update: {
           curso_id?: string
+          descripcion?: string | null
           id?: never
           orden?: number
           titulo?: string
@@ -1844,6 +1850,18 @@ export type Database = {
       horarios_publicos: {
         Args: { p_cursos: string[] }
         Returns: { id: number; curso_id: string; fecha: string; hora_inicio: string; duracion_minutos: number; modalidad: Database["public"]["Enums"]["tipo_sesion"] }[]
+      }
+      temario_publico: {
+        Args: { p_curso: string }
+        Returns: {
+          modulo_id: number
+          modulo_titulo: string
+          modulo_descripcion: string | null
+          modulo_orden: number
+          contenido_id: number | null
+          contenido_titulo: string | null
+          contenido_orden: number | null
+        }[]
       }
       iniciar_evaluacion: {
         Args: { p_estudiante: string; p_evaluacion: number }

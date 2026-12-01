@@ -79,7 +79,7 @@ export const NAV_POR_ROL: Record<Rol, GrupoNav[]> = {
       titulo: "Docencia",
       items: [
         { titulo: "Inicio", href: "/instructor", icono: "inicio" },
-        { titulo: "Contenidos", href: "/instructor/contenidos", icono: "contenidos" },
+        { titulo: "Temario y contenidos", href: "/instructor/contenidos", icono: "contenidos" },
         { titulo: "Plantillas", href: "/instructor/plantillas", icono: "plantillas" },
         { titulo: "Sesiones y horarios", href: "/instructor/sesiones", icono: "sesiones" },
         { titulo: "Asistencia", href: "/instructor/asistencia", icono: "asistencia" },

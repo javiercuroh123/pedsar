@@ -30,12 +30,22 @@ export function DialogoModulo({ cursoId }: { cursoId: string }) {
       <CampoForm etiqueta="Título del módulo" htmlFor="titulo-modulo">
         <Input id="titulo-modulo" name="titulo" required placeholder="Ej. Módulo 4 · Funciones y módulos" className="h-10" />
       </CampoForm>
+      <CampoForm etiqueta="Descripción u objetivo (opcional)" htmlFor="descripcion-modulo">
+        <textarea
+          id="descripcion-modulo"
+          name="descripcion"
+          rows={3}
+          maxLength={1000}
+          placeholder="Resume lo que aprenderá el estudiante en este módulo"
+          className={claseControl}
+        />
+      </CampoForm>
     </DialogoFormulario>
   );
 }
 
 /** HU-08 · Edición y reordenamiento de módulo existente. */
-export function DialogoEditarModulo({ modulo }: { modulo: { id: number; titulo: string; orden: number } }) {
+export function DialogoEditarModulo({ modulo }: { modulo: { id: number; titulo: string; descripcion: string | null; orden: number } }) {
   return (
     <DialogoFormulario
       disparador={<PencilIcon />}
@@ -52,6 +62,16 @@ export function DialogoEditarModulo({ modulo }: { modulo: { id: number; titulo: 
       </CampoForm>
       <CampoForm etiqueta="Orden en el temario" htmlFor={`m-orden-${modulo.id}`}>
         <Input id={`m-orden-${modulo.id}`} name="orden" type="number" min={1} required defaultValue={modulo.orden} className="h-10" />
+      </CampoForm>
+      <CampoForm etiqueta="Descripción u objetivo (opcional)" htmlFor={`m-descripcion-${modulo.id}`}>
+        <textarea
+          id={`m-descripcion-${modulo.id}`}
+          name="descripcion"
+          rows={3}
+          maxLength={1000}
+          defaultValue={modulo.descripcion ?? ""}
+          className={claseControl}
+        />
       </CampoForm>
     </DialogoFormulario>
   );
@@ -182,6 +202,11 @@ export function DialogoContenido({ cursoId, modulos }: { cursoId: string; modulo
           )}
         </>
       )}
+      <input type="hidden" name="visibleEnTemario" value="false" />
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="visibleEnTemario" value="true" defaultChecked className="mt-1 size-4 accent-brand-600" />
+        <span>Mostrar el título de este tema en el temario público. El archivo o enlace seguirá siendo privado.</span>
+      </label>
     </DialogoFormulario>
   );
 }
@@ -190,7 +215,7 @@ export function DialogoContenido({ cursoId, modulos }: { cursoId: string; modulo
 export function DialogoEditarContenido({
   contenido,
 }: {
-  contenido: { id: number; titulo: string; tipo: TipoContenido; url_archivo: string; orden: number };
+  contenido: { id: number; titulo: string; tipo: TipoContenido; url_archivo: string; orden: number; visible_en_temario: boolean };
 }) {
   return (
     <DialogoFormulario
@@ -221,6 +246,17 @@ export function DialogoEditarContenido({
       <CampoForm etiqueta="Ruta o URL del recurso" htmlFor={`c-url-${contenido.id}`}>
         <Input id={`c-url-${contenido.id}`} name="url" required defaultValue={contenido.url_archivo} className="h-10" />
       </CampoForm>
+      <input type="hidden" name="visibleEnTemario" value="false" />
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="visibleEnTemario"
+          value="true"
+          defaultChecked={contenido.visible_en_temario}
+          className="mt-1 size-4 accent-brand-600"
+        />
+        <span>Mostrar el título de este tema en el temario público. El archivo o enlace seguirá siendo privado.</span>
+      </label>
     </DialogoFormulario>
   );
 }

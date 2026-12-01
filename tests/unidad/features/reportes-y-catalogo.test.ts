@@ -230,6 +230,13 @@ describe("catálogo público (HU-05 · HU-06 · HU-33)", () => {
       "rpc:calificacion_cursos": { data: [{ curso_id: "excel", promedio: 4, cantidad: 1 }] },
       "rpc:resenas_publicas": { data: [{ estrellas: 4, texto: "Muy práctico", autor: "Ana Q.", fecha: "2026-10-02T15:00:00Z" }] },
       "rpc:horarios_publicos": { data: [{ id: 2, curso_id: "excel", fecha: "2026-10-09", hora_inicio: "19:00" }, { id: 1, curso_id: "excel", fecha: "2026-10-02", hora_inicio: "19:00" }] },
+      "rpc:temario_publico": {
+        data: [
+          { modulo_id: 2, modulo_titulo: "B", modulo_descripcion: null, modulo_orden: 2, contenido_id: null, contenido_titulo: null, contenido_orden: null },
+          { modulo_id: 1, modulo_titulo: "A", modulo_descripcion: "Conceptos básicos", modulo_orden: 1, contenido_id: 12, contenido_titulo: "Tema 2", contenido_orden: 2 },
+          { modulo_id: 1, modulo_titulo: "A", modulo_descripcion: "Conceptos básicos", modulo_orden: 1, contenido_id: 11, contenido_titulo: "Tema 1", contenido_orden: 1 },
+        ],
+      },
     });
     const detalle = await obtenerCursoPorSlug("excel");
     expect(detalle).toMatchObject({ calificacion: { promedio: 4, cantidad: 1 }, resenas: [{ estrellas: 4, texto: "Muy práctico", autor: "Ana Q.", fecha: "2026-10-02T15:00:00Z" }] });
@@ -240,6 +247,11 @@ describe("catálogo público (HU-05 · HU-06 · HU-33)", () => {
     ]);
     expect(detalle).toMatchObject({ precio: 100, cupo_disponible: 0, instructor: { especialidad: "Excel" } });
     expect(detalle!.modulos.map((m) => m.id)).toEqual([1, 2]);
+    expect(detalle!.modulos[0]).toMatchObject({ descripcion: "Conceptos básicos" });
+    expect(detalle!.modulos[0].contenidos.map((tema) => tema.id)).toEqual([11, 12]);
+    expect(detalle!.modulos[1].contenidos).toEqual([]);
+    expect(detalle!.modulos[0]).not.toHaveProperty("url_archivo");
+    expect(detalle!.modulos[0].contenidos[0]).not.toHaveProperty("url_archivo");
     expect(detalle!.sesiones.map((s) => s.id)).toEqual([1, 2]);
 
     responder({ cursos: { data: curso("x", { instructor_id: null, modulos: null, sesiones: null }) } });
@@ -248,6 +260,15 @@ describe("catálogo público (HU-05 · HU-06 · HU-33)", () => {
     await expect(obtenerCursoPorSlug("no-existe")).resolves.toBeNull();
     responder({ cursos: { error: { message: "caído" } } });
     await expect(obtenerCursoPorSlug("x")).rejects.toThrow("Curso: caído");
+  });
+
+  it("mantiene los títulos de módulos si el temario detallado aún no está disponible", async () => {
+    responder({
+      cursos: { data: curso("excel", { modulos: [{ id: 1, titulo: "A", orden: 1 }] }) },
+      "rpc:temario_publico": { error: { message: "función pendiente" } },
+    });
+    const detalle = await obtenerCursoPorSlug("excel");
+    expect(detalle!.modulos).toEqual([{ id: 1, titulo: "A", orden: 1, descripcion: null, contenidos: [] }]);
   });
 
   it("lista las categorías activas con su categoría principal (HU-18)", async () => {

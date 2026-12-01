@@ -14,7 +14,7 @@ import { SeccionForo } from "@/features/comunidad/seccion-foro";
 import { requireRol } from "@/lib/auth";
 import type { TipoContenido } from "@/types/dominio";
 
-export const metadata: Metadata = { title: "Contenidos" };
+export const metadata: Metadata = { title: "Temario y contenidos" };
 
 const TIPO: Record<TipoContenido, { icono: typeof FileTextIcon; clase: string; etiqueta: string }> = {
   VIDEO: { icono: CirclePlayIcon, clase: "bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300", etiqueta: "Video" },
@@ -39,7 +39,7 @@ export default async function InstructorContenidosPage({ searchParams }: PagePro
 
   return (
     <div className="space-y-6">
-      <EncabezadoPagina eyebrow="Docencia" titulo="Contenidos del curso" descripcion="Organiza materiales (PDF, videos y enlaces) por módulos.">
+      <EncabezadoPagina eyebrow="Docencia" titulo="Temario y contenidos" descripcion="Organiza los módulos, los temas públicos y los materiales del aula.">
         {curso && (
           <>
             <SelectorUrl
@@ -73,25 +73,28 @@ export default async function InstructorContenidosPage({ searchParams }: PagePro
         <div className="space-y-4">
           {modulos.map((m, i) => (
             <section key={m.id} className="overflow-hidden rounded-2xl border bg-card shadow-xs">
-              <div className="flex items-center gap-3 border-b bg-muted/40 px-4 py-3">
-                <span className="grid size-7 place-items-center rounded-lg bg-brand-50 font-mono text-xs font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200">
-                  {i + 1}
-                </span>
-                <h2 className="flex-1 text-sm font-semibold">{m.titulo}</h2>
-                <span className="text-xs text-muted-foreground">{m.contenidos.length} elementos</span>
-                <DialogoEditarModulo modulo={m} />
-                <BotonAccion
-                  accion={eliminarModulo}
-                  campos={{ id: m.id }}
-                  tituloConfirmar="Eliminar módulo completo"
-                  confirmar={`¿Eliminar el módulo "${m.titulo}" y todos sus contenidos? Esta acción no se puede deshacer.`}
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-red-600 dark:text-red-400"
-                  aria-label="Eliminar módulo"
-                >
-                  <Trash2Icon />
-                </BotonAccion>
+              <div className="border-b bg-muted/40 px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-7 place-items-center rounded-lg bg-brand-50 font-mono text-xs font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200">
+                    {i + 1}
+                  </span>
+                  <h2 className="flex-1 text-sm font-semibold">{m.titulo}</h2>
+                  <span className="text-xs text-muted-foreground">{m.contenidos.length} elementos</span>
+                  <DialogoEditarModulo modulo={m} />
+                  <BotonAccion
+                    accion={eliminarModulo}
+                    campos={{ id: m.id }}
+                    tituloConfirmar="Eliminar módulo completo"
+                    confirmar={`¿Eliminar el módulo "${m.titulo}" y todos sus contenidos? Esta acción no se puede deshacer.`}
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-red-600 dark:text-red-400"
+                    aria-label="Eliminar módulo"
+                  >
+                    <Trash2Icon />
+                  </BotonAccion>
+                </div>
+                {m.descripcion && <p className="mt-2 pl-10 text-sm whitespace-pre-line text-muted-foreground">{m.descripcion}</p>}
               </div>
               {m.contenidos.length ? (
                 <ul className="divide-y">
@@ -106,6 +109,7 @@ export default async function InstructorContenidosPage({ searchParams }: PagePro
                           <p className="truncate text-sm font-medium">{c.titulo}</p>
                           <p className="truncate text-xs text-muted-foreground">{c.url_archivo}</p>
                         </div>
+                        <Pildora className="hidden lg:inline-flex">{c.visible_en_temario ? "En temario" : "Oculto del temario"}</Pildora>
                         <Pildora className="hidden sm:inline-flex">{t.etiqueta}</Pildora>
                         <DialogoEditarContenido contenido={c} />
                         <BotonAccion

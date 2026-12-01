@@ -25,7 +25,7 @@ export default async function InstructorPlantillasPage() {
       <EncabezadoPagina
         eyebrow="Docencia"
         titulo="Plantillas de cursos"
-        descripcion="Reutiliza la estructura de un curso (módulos y contenidos) al preparar uno nuevo. Para crear una plantilla, abre «Contenidos» y pulsa «Guardar como plantilla»."
+        descripcion="Reutiliza la estructura de un curso (módulos y contenidos) al preparar uno nuevo. Para crear una plantilla, abre «Temario y contenidos» y pulsa «Guardar como plantilla»."
       />
       <ListaPlantillas plantillas={plantillas} usuario={usuario} cursosVacios={cursosVacios} />
     </div>

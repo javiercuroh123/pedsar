@@ -27,8 +27,8 @@ const cursoConModulos = {
 };
 
 const estructura = [
-  { titulo: "Introducción", orden: 1, contenidos: [] },
-  { titulo: "Fórmulas", orden: 2, contenidos: [{ titulo: "Guía", tipo: "PDF", url_archivo: "c/guia.pdf", orden: 1 }] },
+  { titulo: "Introducción", descripcion: null, orden: 1, contenidos: [] },
+  { titulo: "Fórmulas", descripcion: null, orden: 2, contenidos: [{ titulo: "Guía", tipo: "PDF", url_archivo: "c/guia.pdf", orden: 1, visible_en_temario: true }] },
 ];
 
 describe("plantillas de cursos (HU-53)", () => {
@@ -94,10 +94,10 @@ describe("plantillas de cursos (HU-53)", () => {
     responder({ cursos: curso, "modulos.select": { count: 0 }, "modulos.insert": [{ data: { id: 10 } }, { data: { id: 11 } }], plantillas_curso: plantilla });
     await expect(aplicarPlantilla({}, formulario(datos))).resolves.toEqual({ ok: true, mensaje: "Se copiaron 2 módulos y 1 contenidos a «Excel diciembre»" });
     expect(entorno.servidor.de("modulos", "insert").map((c) => c.valores)).toEqual([
-      { curso_id: UUID.curso, titulo: "Introducción", orden: 1 },
-      { curso_id: UUID.curso, titulo: "Fórmulas", orden: 2 },
+      { curso_id: UUID.curso, titulo: "Introducción", descripcion: null, orden: 1 },
+      { curso_id: UUID.curso, titulo: "Fórmulas", descripcion: null, orden: 2 },
     ]);
-    expect(entorno.servidor.de("contenidos", "insert")[0].valores).toEqual([{ titulo: "Guía", tipo: "PDF", url_archivo: "c/guia.pdf", orden: 1, modulo_id: 11 }]);
+    expect(entorno.servidor.de("contenidos", "insert")[0].valores).toEqual([{ titulo: "Guía", tipo: "PDF", url_archivo: "c/guia.pdf", orden: 1, visible_en_temario: true, modulo_id: 11 }]);
     expect(auditadas()).toEqual(["APLICAR_PLANTILLA"]);
 
     // Si falla a mitad, lo avisa en lugar de dar por bueno el curso.

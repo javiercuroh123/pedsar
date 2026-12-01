@@ -15,7 +15,7 @@ export default async function AdminPlantillasPage() {
       <EncabezadoPagina
         eyebrow="Académico"
         titulo="Plantillas de cursos"
-        descripcion="Crea un curso nuevo con los datos, módulos y contenidos de una plantilla. Las plantillas se guardan desde «Contenidos» en el portal del instructor."
+        descripcion="Crea un curso nuevo con los datos, módulos y contenidos de una plantilla. Las plantillas se guardan desde «Temario y contenidos» en el portal del instructor."
       />
       <ListaPlantillas plantillas={plantillas} usuario={usuario} />
     </div>

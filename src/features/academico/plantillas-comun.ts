@@ -11,9 +11,11 @@ const contenidoPlantilla = z.object({
   tipo: z.enum(Constants.public.Enums.tipo_contenido),
   url_archivo: z.string().min(1),
   orden: z.number().int(),
+  visible_en_temario: z.boolean().default(true),
 });
 const moduloPlantilla = z.object({
   titulo: z.string().min(1),
+  descripcion: z.string().nullable().default(null),
   orden: z.number().int(),
   contenidos: z.array(contenidoPlantilla).default([]),
 });
@@ -38,7 +40,12 @@ export const datosPlantilla = z
   .partial();
 export type DatosPlantilla = z.infer<typeof datosPlantilla>;
 
-type ModuloConContenidos = { titulo: string; orden: number; contenidos?: { titulo: string; tipo: string; url_archivo: string; orden: number }[] | null };
+type ModuloConContenidos = {
+  titulo: string;
+  descripcion?: string | null;
+  orden: number;
+  contenidos?: { titulo: string; tipo: string; url_archivo: string; orden: number; visible_en_temario?: boolean }[] | null;
+};
 
 /** Módulos de un curso (con sus contenidos) en orden, como estructura de plantilla. */
 export function aEstructura(modulos: ModuloConContenidos[]): EstructuraPlantilla {
@@ -46,10 +53,19 @@ export function aEstructura(modulos: ModuloConContenidos[]): EstructuraPlantilla
     .sort((a, b) => a.orden - b.orden)
     .map((m, i) => ({
       titulo: m.titulo,
+      descripcion: m.descripcion ?? null,
       orden: i + 1,
       contenidos: [...(m.contenidos ?? [])]
         .sort((a, b) => a.orden - b.orden)
-        .map((c, j) => contenidoPlantilla.parse({ titulo: c.titulo, tipo: c.tipo, url_archivo: c.url_archivo, orden: j + 1 })),
+        .map((c, j) =>
+          contenidoPlantilla.parse({
+            titulo: c.titulo,
+            tipo: c.tipo,
+            url_archivo: c.url_archivo,
+            orden: j + 1,
+            visible_en_temario: c.visible_en_temario ?? true,
+          }),
+        ),
     }));
 }
 
@@ -66,7 +82,7 @@ export const resumenEstructura = (e: EstructuraPlantilla) => ({
 export async function copiarEstructura(supabase: Awaited<ReturnType<typeof createClient>>, cursoId: string, estructura: EstructuraPlantilla) {
   let contenidos = 0;
   for (const m of estructura) {
-    const { data: modulo, error } = await supabase.from("modulos").insert({ curso_id: cursoId, titulo: m.titulo, orden: m.orden }).select("id").single();
+    const { data: modulo, error } = await supabase.from("modulos").insert({ curso_id: cursoId, titulo: m.titulo, descripcion: m.descripcion, orden: m.orden }).select("id").single();
     if (error || !modulo) throw new Error("No se pudo crear un módulo");
     if (m.contenidos.length) {
       const { error: e } = await supabase.from("contenidos").insert(m.contenidos.map((c) => ({ ...c, modulo_id: modulo.id })));

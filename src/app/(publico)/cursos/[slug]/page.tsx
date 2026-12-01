@@ -151,18 +151,39 @@ export default async function CursoPage({ params }: PageProps<"/cursos/[slug]">)
 
           <section>
             <h2 className="text-xl font-bold tracking-tight">Temario</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{curso.modulos.length} módulos organizados por semanas</p>
+            <p className="mt-1 text-sm text-muted-foreground">Contenido organizado en {curso.modulos.length} módulos</p>
             {curso.modulos.length > 0 ? (
-              <ol className="mt-4 overflow-hidden rounded-2xl border bg-card">
+              <div className="mt-4 divide-y overflow-hidden rounded-2xl border bg-card">
                 {curso.modulos.map((m, i) => (
-                  <li key={m.id} className="flex items-center gap-4 border-b px-5 py-4 last:border-0">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-50 font-mono text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <span className="text-sm font-medium">{m.titulo}</span>
-                  </li>
+                  <details key={m.id} className="group px-5 py-4" open={i === 0}>
+                    <summary className="flex cursor-pointer list-none items-center gap-4 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-50 font-mono text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                      <span className="flex-1 text-sm font-medium">{m.titulo}</span>
+                      {m.contenidos.length > 0 && (
+                        <span className="hidden text-xs text-muted-foreground sm:inline">{m.contenidos.length} temas</span>
+                      )}
+                      <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+                    </summary>
+                    <div className="mt-3 ml-12 space-y-3 text-sm">
+                      {m.descripcion && <p className="leading-relaxed whitespace-pre-line text-muted-foreground">{m.descripcion}</p>}
+                      {m.contenidos.length > 0 ? (
+                        <ul className="space-y-2 border-l pl-4">
+                          {m.contenidos.map((tema) => (
+                            <li key={tema.id} className="flex items-start gap-2 text-muted-foreground">
+                              <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-400" aria-hidden />
+                              {tema.titulo}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-muted-foreground">Los temas de este módulo se publicarán próximamente.</p>
+                      )}
+                    </div>
+                  </details>
                 ))}
-              </ol>
+              </div>
             ) : (
               <p className="mt-4 text-sm text-muted-foreground">El temario detallado se publicará pronto.</p>
             )}

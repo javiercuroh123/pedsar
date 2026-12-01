@@ -60,7 +60,7 @@ export default async function InstructorPage() {
         descripcion={`Hoy tienes ${deHoy.length} sesión(es) programada(s).`}
       >
         <Link href="/instructor/contenidos" className={buttonVariants({ variant: "outline" })}>
-          <UploadIcon /> Subir contenido
+          <UploadIcon /> Gestionar temario
         </Link>
         <Link href="/instructor/sesiones" className={buttonVariants()}>
           <CalendarDaysIcon /> Programar sesión

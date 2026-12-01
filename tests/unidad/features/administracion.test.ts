@@ -115,8 +115,17 @@ describe("cursos (HU-04 · HU-56 · HU-57)", () => {
       precio: 180,
       cupo_maximo: 30,
       modulos: [
-        { id: 2, titulo: "Tablas", orden: 2, contenidos: [] },
-        { id: 1, titulo: "Fórmulas", orden: 1, contenidos: [{ titulo: "Clase 1", tipo: "VIDEO", url_archivo: "curso/clase1.mp4", orden: 1 }, { titulo: "Guía", tipo: "PDF", url_archivo: "curso/guia.pdf", orden: 2 }] },
+        { id: 2, titulo: "Tablas", descripcion: null, orden: 2, contenidos: [] },
+        {
+          id: 1,
+          titulo: "Fórmulas",
+          descripcion: "Aprende fórmulas básicas",
+          orden: 1,
+          contenidos: [
+            { titulo: "Clase 1", tipo: "VIDEO", url_archivo: "curso/clase1.mp4", orden: 1, visible_en_temario: true },
+            { titulo: "Guía", tipo: "PDF", url_archivo: "curso/guia.pdf", orden: 2, visible_en_temario: false },
+          ],
+        },
       ],
     };
     const conModulos = () => ({
@@ -133,12 +142,12 @@ describe("cursos (HU-04 · HU-56 · HU-57)", () => {
     expect(entorno.servidor.de("cursos", "insert")[0].valores).toEqual({ titulo: "Excel (copia)", precio: 180, cupo_maximo: 30, slug: "excel-copia", estado: "BORRADOR", destacado: false });
     // Los módulos se copian en su orden, sin el id original.
     expect(entorno.servidor.de("modulos", "insert").map((c) => c.valores)).toEqual([
-      { titulo: "Fórmulas", orden: 1, curso_id: UUID.otra },
-      { titulo: "Tablas", orden: 2, curso_id: UUID.otra },
+      { titulo: "Fórmulas", descripcion: "Aprende fórmulas básicas", orden: 1, curso_id: UUID.otra },
+      { titulo: "Tablas", descripcion: null, orden: 2, curso_id: UUID.otra },
     ]);
     expect(entorno.servidor.de("contenidos", "insert")[0].valores).toEqual([
-      { titulo: "Clase 1", tipo: "VIDEO", url_archivo: "curso/clase1.mp4", orden: 1, modulo_id: 11 },
-      { titulo: "Guía", tipo: "PDF", url_archivo: "curso/guia.pdf", orden: 2, modulo_id: 11 },
+      { titulo: "Clase 1", tipo: "VIDEO", url_archivo: "curso/clase1.mp4", orden: 1, visible_en_temario: true, modulo_id: 11 },
+      { titulo: "Guía", tipo: "PDF", url_archivo: "curso/guia.pdf", orden: 2, visible_en_temario: false, modulo_id: 11 },
     ]);
     expect(auditadas()).toEqual(["DUPLICAR_CURSO"]);
 

@@ -102,7 +102,12 @@ describe("mis cursos y progreso del estudiante (HU-10 · HU-28)", () => {
           { evaluacion_id: 5, inscripcion_id: "otra", numero_intento: 1, puntaje_obtenido: "20" },
         ],
       },
-      modulos: { data: [{ id: 1, titulo: "M1", orden: 1, contenidos: [{ id: 2, orden: 2 }, { id: 1, orden: 1 }] }, { id: 2, titulo: "M2", orden: 2, contenidos: null }] },
+      modulos: {
+        data: [
+          { id: 1, titulo: "M1", descripcion: "Objetivo del módulo", orden: 1, contenidos: [{ id: 2, orden: 2, visible_en_temario: false }, { id: 1, orden: 1, visible_en_temario: true }] },
+          { id: 2, titulo: "M2", descripcion: null, orden: 2, contenidos: null },
+        ],
+      },
     });
     const [sesion] = await listarSesionesProximas(["c1"], "2026-10-01", 3);
     expect(sesion.curso).toEqual({ id: "c1", titulo: "Excel", categoria: "ofimatica" });
@@ -114,7 +119,11 @@ describe("mis cursos y progreso del estudiante (HU-10 · HU-28)", () => {
 
     const modulos = await listarModulosConContenidos("c1");
     expect(modulos[0].contenidos.map((c) => c.id)).toEqual([1, 2]);
+    expect(modulos[0]).toMatchObject({ descripcion: "Objetivo del módulo" });
+    expect(modulos[0].contenidos.map((c) => c.visible_en_temario)).toEqual([true, false]);
     expect(modulos[1].contenidos).toEqual([]);
+    expect(entorno.servidor.de("modulos")[0].columnas).toContain("descripcion");
+    expect(entorno.servidor.de("modulos")[0].columnas).toContain("visible_en_temario");
   });
 });
 

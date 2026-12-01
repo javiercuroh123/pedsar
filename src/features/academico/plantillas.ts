@@ -29,7 +29,7 @@ export async function guardarPlantilla(_: EstadoFormulario, formData: FormData):
   const { data: curso } = await supabase
     .from("cursos")
     .select(
-      "id, instructor_id, descripcion, nivel, duracion_horas, precio, cupo_maximo, categoria_id, requisitos_previos, imagen_url, modulos(titulo, orden, contenidos(titulo, tipo, url_archivo, orden))",
+      "id, instructor_id, descripcion, nivel, duracion_horas, precio, cupo_maximo, categoria_id, requisitos_previos, imagen_url, modulos(titulo, descripcion, orden, contenidos(titulo, tipo, url_archivo, orden, visible_en_temario))",
     )
     .eq("id", d.data.cursoId)
     .maybeSingle();

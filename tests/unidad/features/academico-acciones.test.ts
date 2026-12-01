@@ -136,14 +136,14 @@ describe("portal del instructor", () => {
   it("agrega módulos y contenidos al final; RLS impide editar cursos ajenos", async () => {
     conSesion("instructor");
     responder({ "modulos.select": { count: 2 }, "modulos.insert": [{}, { error: { message: "RLS" } }], "contenidos.select": { count: null }, "contenidos.insert": [{}, { error: { message: "x" } }, {}] });
-    await expect(crearModulo({}, formulario({ cursoId: UUID.curso, titulo: "Tablas dinámicas" }))).resolves.toEqual({ ok: true, mensaje: "Módulo agregado" });
-    expect(entorno.servidor.de("modulos", "insert")[0].valores).toEqual({ curso_id: UUID.curso, titulo: "Tablas dinámicas", orden: 3 });
+    await expect(crearModulo({}, formulario({ cursoId: UUID.curso, titulo: "Tablas dinámicas", descripcion: "Analiza información con tablas dinámicas" }))).resolves.toEqual({ ok: true, mensaje: "Módulo agregado" });
+    expect(entorno.servidor.de("modulos", "insert")[0].valores).toEqual({ curso_id: UUID.curso, titulo: "Tablas dinámicas", descripcion: "Analiza información con tablas dinámicas", orden: 3 });
     await expect(crearModulo({}, formulario({ cursoId: UUID.curso, titulo: "Ajeno" }))).resolves.toEqual({ ok: false, mensaje: "No tienes permiso para editar este curso" });
     await expect(crearModulo({}, formulario({ cursoId: UUID.curso, titulo: "a" }))).resolves.toEqual({ ok: false, mensaje: "Escribe el título del módulo" });
 
-    const contenido = { moduloId: "3", titulo: "Guía de fórmulas", tipo: "PDF", url: `${UUID.curso}/guia.pdf` };
+    const contenido = { moduloId: "3", titulo: "Guía de fórmulas", tipo: "PDF", url: `${UUID.curso}/guia.pdf`, visibleEnTemario: "true" };
     await expect(crearContenido({}, formulario(contenido))).resolves.toEqual({ ok: true, mensaje: "Contenido publicado en el aula" });
-    expect(entorno.servidor.de("contenidos", "insert")[0].valores).toEqual({ modulo_id: 3, titulo: "Guía de fórmulas", tipo: "PDF", url_archivo: `${UUID.curso}/guia.pdf`, orden: 1 });
+    expect(entorno.servidor.de("contenidos", "insert")[0].valores).toEqual({ modulo_id: 3, titulo: "Guía de fórmulas", tipo: "PDF", url_archivo: `${UUID.curso}/guia.pdf`, visible_en_temario: true, orden: 1 });
     await expect(crearContenido({}, formulario(contenido))).resolves.toEqual({ ok: false, mensaje: "No se pudo guardar el contenido" });
     await expect(
       crearContenido(
@@ -152,10 +152,11 @@ describe("portal del instructor", () => {
           ...contenido,
           tipo: "ENLACE",
           url: "https://www.youtube.com/watch?si=8MTpdzWWGm0vw98Y&v=pS6YhES2VCY&feature=youtu.be",
+          visibleEnTemario: "false",
         }),
       ),
     ).resolves.toEqual({ ok: true, mensaje: "Contenido publicado en el aula" });
-    expect(entorno.servidor.de("contenidos", "insert")[2].valores).toMatchObject({ tipo: "VIDEO" });
+    expect(entorno.servidor.de("contenidos", "insert")[2].valores).toMatchObject({ tipo: "VIDEO", visible_en_temario: false });
     await expect(crearContenido({}, formulario({ ...contenido, tipo: "ENLACE", url: "javascript:alert(1)" }))).resolves.toEqual({ ok: false, mensaje: "La URL debe empezar con https://" });
     await expect(crearContenido({}, formulario({ ...contenido, url: "" }))).resolves.toEqual({ ok: false, mensaje: "Adjunta un archivo o escribe la URL" });
     // HU-50 · La extensión del archivo guardado debe corresponder al tipo.
@@ -182,12 +183,12 @@ describe("portal del instructor", () => {
       "modulos.update": [{}, { error: { message: "RLS" } }],
       "contenidos.update": [{}, {}, { error: { message: "RLS" } }],
     });
-    await expect(editarModulo({}, formulario({ id: "3", titulo: "Tablas dinámicas avanzadas", orden: "2" }))).resolves.toEqual({
+    await expect(editarModulo({}, formulario({ id: "3", titulo: "Tablas dinámicas avanzadas", descripcion: "Objetivos actualizados", orden: "2" }))).resolves.toEqual({
       ok: true,
       mensaje: "Módulo actualizado",
     });
     expect(entorno.servidor.de("modulos", "update")[0]).toMatchObject({
-      valores: { titulo: "Tablas dinámicas avanzadas", orden: 2 },
+      valores: { titulo: "Tablas dinámicas avanzadas", descripcion: "Objetivos actualizados", orden: 2 },
       filtros: [["eq", "id", 3]],
     });
     await expect(editarModulo({}, formulario({ id: "3", titulo: "Ajeno" }))).resolves.toEqual({
@@ -200,10 +201,10 @@ describe("portal del instructor", () => {
     });
 
     await expect(
-      editarContenido({}, formulario({ id: "8", titulo: "Video actualizado", tipo: "ENLACE", url: "https://drive.google.com/file/d/1zpWC5ulEDYyFWytVpexpqrW4B713/view?usp=sharing", orden: "1" })),
+      editarContenido({}, formulario({ id: "8", titulo: "Video actualizado", tipo: "ENLACE", url: "https://drive.google.com/file/d/1zpWC5ulEDYyFWytVpexpqrW4B713/view?usp=sharing", visibleEnTemario: "false", orden: "1" })),
     ).resolves.toEqual({ ok: true, mensaje: "Contenido actualizado" });
     expect(entorno.servidor.de("contenidos", "update")[0]).toMatchObject({
-      valores: { titulo: "Video actualizado", tipo: "VIDEO", url_archivo: "https://drive.google.com/file/d/1zpWC5ulEDYyFWytVpexpqrW4B713/view?usp=sharing", orden: 1 },
+      valores: { titulo: "Video actualizado", tipo: "VIDEO", url_archivo: "https://drive.google.com/file/d/1zpWC5ulEDYyFWytVpexpqrW4B713/view?usp=sharing", visible_en_temario: false, orden: 1 },
       filtros: [["eq", "id", 8]],
     });
     await expect(
