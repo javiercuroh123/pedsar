@@ -19,8 +19,8 @@ insert into public.contenidos (id, modulo_id, titulo, tipo, url_archivo, orden, 
   (923003, 923001, 'Material interno', 'PDF', 'ruta/interna.pdf', 3, false),
   (923004, 923002, 'Tema de borrador', 'PDF', 'ruta/borrador.pdf', 1, true);
 
-perform set_config('role', 'anon', true);
-perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+select set_config('role', 'anon', true);
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
 
 select is(
   (select count(*)::int from public.temario_publico('d3000000-0000-4000-8000-000000000001')),
