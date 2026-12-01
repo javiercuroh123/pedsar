@@ -12,7 +12,6 @@ import {
   FolderDownIcon,
   LayersIcon,
   MessageSquareQuoteIcon,
-  ReceiptIcon,
   StarIcon,
   UsersIcon,
 } from "lucide-react";
@@ -328,10 +327,6 @@ export default async function CursoPage({ params }: PageProps<"/cursos/[slug]">)
                 <li className="flex items-center gap-2">
                   <FolderDownIcon className="size-4 text-violet-600 dark:text-violet-400" />
                   Materiales descargables
-                </li>
-                <li className="flex items-center gap-2">
-                  <ReceiptIcon className="size-4 text-brand-600 dark:text-brand-400" />
-                  Boleta o factura electrónica
                 </li>
               </ul>
             </div>
