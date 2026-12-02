@@ -20,7 +20,7 @@ import { AvatarIniciales, EstadoVacio } from "@/components/comunes";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { categoriasHoja, categoriasPrincipales, contarCursosPorCategoria } from "@/features/catalogo/categorias";
-import { listarCategorias, listarCursosPublicados } from "@/features/catalogo/consultas";
+import { cursosDestacadosYPopulares, listarCategorias, listarCursosPublicados } from "@/features/catalogo/consultas";
 import { CursoCard, IndicadorCupo } from "@/features/catalogo/curso-card";
 import { degradadoCategoria, IconoCategoria, PortadaCurso } from "@/features/catalogo/portada-curso";
 import { listarTestimonios } from "@/features/comunidad/consultas-resenas";
@@ -56,11 +56,11 @@ function EncabezadoSeccion({ sobre, titulo, texto, accion, oscuro }: { sobre: st
   );
 }
 
-// HU-46 · Página de inicio (héroe, servicios, testimonios y llamados al catálogo)
+// HU-45 · Página de inicio (héroe, servicios, cursos destacados y más populares, testimonios y CTA)
 export default async function InicioPage() {
   const [cursos, categorias, testimonios] = await Promise.all([listarCursosPublicados(), listarCategorias(), listarTestimonios(3)]);
   const destacado = cursos[0];
-  const proximos = cursos.slice(destacado ? 1 : 0, 5);
+  const destacadosYPopulares = cursosDestacadosYPopulares(cursos, destacado?.id, 4);
   // HU-18 · Las tarjetas y los atajos muestran las subcategorías; la principal titula la sección.
   const porCategoria = contarCursosPorCategoria(cursos, categorias);
   const areas = categoriasHoja(categorias);
@@ -180,21 +180,21 @@ export default async function InicioPage() {
         </div>
       </section>
 
-      {/* ---------- Próximos cursos ---------- */}
+      {/* ---------- Cursos destacados y más populares ---------- */}
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <EncabezadoSeccion
-          sobre="Inscripciones abiertas"
-          titulo="Próximos cursos"
-          texto="Empiezan en las próximas semanas. Cupos limitados."
+          sobre="Oferta destacada"
+          titulo="Cursos destacados y más populares"
+          texto="Los programas preferidos por nuestros estudiantes, con inscripciones abiertas y cupos limitados."
           accion={
             <Link href="/cursos" className={buttonVariants({ variant: "outline", className: "group" })}>
               Ver todo el catálogo <ArrowRightIcon className="transition-transform group-hover:translate-x-0.5" />
             </Link>
           }
         />
-        {proximos.length > 0 ? (
+        {destacadosYPopulares.length > 0 ? (
           <div className="escalonado mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {proximos.map((c) => (
+            {destacadosYPopulares.map((c) => (
               <CursoCard key={c.id} curso={c} />
             ))}
           </div>

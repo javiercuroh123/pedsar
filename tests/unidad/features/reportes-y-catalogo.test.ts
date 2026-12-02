@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { reporteAExcel, reporteAPdf } from "@/features/administracion/exportar-reporte";
 import { etiquetaMes, generarReporte, rangoPorDefecto } from "@/features/administracion/reportes";
-import { listarCategorias, listarCursosPublicados, obtenerCursoPorSlug, recomendarCursos } from "@/features/catalogo/consultas";
+import { cursosDestacadosYPopulares, listarCategorias, listarCursosPublicados, obtenerCursoPorSlug, recomendarCursos } from "@/features/catalogo/consultas";
 import { leerPdf, leerXlsx } from "../../apoyo/archivos";
 import { entorno, responder } from "../../apoyo/entorno";
 
@@ -320,5 +320,33 @@ describe("catálogo público (HU-05 · HU-06 · HU-33)", () => {
       },
     ]);
     expect(recomendados.map((c) => c.id)).toEqual(["afin", "mismo-instructor", "destacado-otro"]);
+  });
+
+  it("selecciona para el inicio los cursos más populares y destacados excluyendo el héroe (HU-45)", async () => {
+    responder({
+      cursos: {
+        data: [
+          curso("heroe", { destacado: true }),
+          curso("nuevo-sin-alumnos", { destacado: false }),
+          curso("popular", { destacado: false, cupo_maximo: 30 }),
+          curso("destacado-extra", { destacado: true }),
+          curso("mejor-nota", { destacado: false }),
+        ],
+      },
+      "rpc:cupos_disponibles": {
+        data: [
+          { curso_id: "heroe", cupo_disponible: 29 },
+          { curso_id: "nuevo-sin-alumnos", cupo_disponible: 20 },
+          { curso_id: "popular", cupo_disponible: 12 }, // 18 inscritos
+          { curso_id: "destacado-extra", cupo_disponible: 20 },
+          { curso_id: "mejor-nota", cupo_disponible: 20 },
+        ],
+      },
+      "rpc:calificacion_cursos": { data: [{ curso_id: "mejor-nota", promedio: 4.9, cantidad: 4 }] },
+      "rpc:horarios_publicos": { data: [] },
+    });
+    const todos = await listarCursosPublicados();
+    const seleccion = cursosDestacadosYPopulares(todos, "heroe", 3);
+    expect(seleccion.map((c) => c.id)).toEqual(["popular", "destacado-extra", "mejor-nota"]);
   });
 });

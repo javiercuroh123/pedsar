@@ -7,6 +7,7 @@ import { EncabezadoPagina, EstadoBadge, EstadoVacio, PanelTabla, tabla } from "@
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { uno } from "@/features/academico/consultas";
+import { DialogoGuardarPlantilla } from "@/features/academico/formularios-plantillas";
 import { cambiarEstadoCurso, eliminarCurso } from "@/features/administracion/acciones";
 import { DialogoDuplicarCurso } from "@/features/administracion/dialogos";
 import { DialogoCurso, type CursoEditable } from "@/features/administracion/dialogo-curso";
@@ -71,7 +72,7 @@ export default async function AdminCursosPage({ searchParams }: PageProps<"/admi
 
   return (
     <div className="space-y-6">
-      <EncabezadoPagina eyebrow="Académico" titulo="Gestión de cursos" descripcion="Crea, edita, publica, despublica, duplica o elimina cursos.">
+      <EncabezadoPagina eyebrow="Académico" titulo="Gestión de cursos" descripcion="Crea, edita, publica, despublica, guarda como plantilla, duplica o elimina cursos.">
         <DialogoCurso categorias={categorias ?? []} instructores={listaInstructores} cursos={todosCursos ?? []} />
       </EncabezadoPagina>
 
@@ -163,6 +164,7 @@ export default async function AdminCursosPage({ searchParams }: PageProps<"/admi
                             {publicado ? <EyeOffIcon /> : <EyeIcon />}
                           </BotonAccion>
                           <DialogoDuplicarCurso id={c.id} titulo={c.titulo} />
+                          <DialogoGuardarPlantilla cursoId={c.id} titulo={c.titulo} icono />
                           <BotonAccion
                             accion={eliminarCurso}
                             campos={{ id: c.id }}

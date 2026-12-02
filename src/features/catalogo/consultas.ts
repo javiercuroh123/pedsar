@@ -336,3 +336,21 @@ export async function recomendarCursos(
     .sort((a, b) => puntaje(b) - puntaje(a))
     .slice(0, limite);
 }
+
+/**
+ * HU-45 · Selecciona para la página de inicio los cursos más populares y destacados
+ * (ordenados por matrículas activas, marca de destacado y calificación promedio).
+ */
+export function cursosDestacadosYPopulares(cursos: CursoResumen[], excluirId?: string, limite = 4): CursoResumen[] {
+  const inscritos = (c: CursoResumen) => Math.max(0, c.cupo_maximo - c.cupo_disponible);
+  return cursos
+    .filter((c) => c.id !== excluirId)
+    .sort(
+      (a, b) =>
+        inscritos(b) - inscritos(a) ||
+        Number(b.destacado) - Number(a.destacado) ||
+        (b.calificacion?.promedio ?? 0) - (a.calificacion?.promedio ?? 0) ||
+        (b.calificacion?.cantidad ?? 0) - (a.calificacion?.cantidad ?? 0),
+    )
+    .slice(0, limite);
+}

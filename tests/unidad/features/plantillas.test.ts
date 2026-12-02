@@ -77,6 +77,14 @@ describe("plantillas de cursos (HU-53)", () => {
       estructura,
     });
     expect(auditadas()).toEqual(["GUARDAR_PLANTILLA"]);
+
+    // HU-52 · El administrador puede guardar cualquier curso con módulos como plantilla.
+    conSesion("administrador");
+    responder({ cursos: { data: { ...cursoConModulos, instructor_id: UUID.otra } } });
+    await expect(guardarPlantilla({}, formulario({ cursoId: UUID.curso, nombre: "Excel corporativo" }))).resolves.toEqual({
+      ok: true,
+      mensaje: "Plantilla «Excel corporativo» guardada con 2 módulos y 1 contenidos",
+    });
   });
 
   it("copia la plantilla solo a un curso propio y vacío", async () => {

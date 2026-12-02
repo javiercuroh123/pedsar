@@ -58,6 +58,7 @@ export async function guardarPlantilla(_: EstadoFormulario, formData: FormData):
   if (error) return { ok: false, mensaje: "No se pudo guardar la plantilla" };
   const r = resumenEstructura(estructura);
   await registrarActividad(usuario.id, "GUARDAR_PLANTILLA", { curso: curso.id, nombre: d.data.nombre, ...r });
+  revalidatePath("/admin/plantillas");
   revalidatePath("/instructor/plantillas");
   return { ok: true, mensaje: `Plantilla «${d.data.nombre}» guardada con ${r.modulos} módulos y ${r.contenidos} contenidos` };
 }
@@ -103,6 +104,7 @@ export async function eliminarPlantilla(formData: FormData): Promise<EstadoFormu
   const { data } = await supabase.from("plantillas_curso").delete().eq("id", id).select("id");
   if (!data?.length) return { ok: false, mensaje: "Solo el autor o el administrador pueden eliminar esta plantilla" };
   await registrarActividad(usuario.id, "ELIMINAR_PLANTILLA", { plantilla: id });
+  revalidatePath("/admin/plantillas");
   revalidatePath("/instructor/plantillas");
   return { ok: true, mensaje: "Plantilla eliminada" };
 }

@@ -7,27 +7,36 @@ import { Textarea } from "@/components/ui/textarea";
 import { crearCursoDesdePlantilla } from "@/features/administracion/acciones";
 import { aplicarPlantilla, guardarPlantilla } from "./plantillas";
 
-/** HU-53 · Guarda el curso elegido como plantilla. */
-export function DialogoGuardarPlantilla({ cursoId, titulo }: { cursoId: string; titulo: string }) {
+/** HU-52 · Guarda el curso elegido como plantilla (botón con texto o solo ícono en tablas). */
+export function DialogoGuardarPlantilla({ cursoId, titulo, icono = false }: { cursoId: string; titulo: string; icono?: boolean }) {
+  const prefijo = `pl-${cursoId}`;
   return (
     <DialogoFormulario
       disparador={
-        <>
-          <LayoutTemplateIcon /> Guardar como plantilla
-        </>
+        icono ? (
+          <>
+            <LayoutTemplateIcon />
+            <span className="sr-only">Guardar «{titulo}» como plantilla</span>
+          </>
+        ) : (
+          <>
+            <LayoutTemplateIcon /> Guardar como plantilla
+          </>
+        )
       }
-      varianteDisparador="outline"
+      varianteDisparador={icono ? "ghost" : "outline"}
+      tamanoDisparador={icono ? "icon-sm" : "default"}
       titulo="Guardar como plantilla"
       descripcion="Se guardan los módulos, los contenidos y los datos generales del curso para reutilizarlos en otros cursos. Los cambios posteriores al curso no afectan a la plantilla."
       accion={guardarPlantilla}
       textoEnviar="Guardar plantilla"
     >
       <input type="hidden" name="cursoId" value={cursoId} />
-      <CampoForm etiqueta="Nombre de la plantilla" htmlFor="pl-nombre">
-        <Input id="pl-nombre" name="nombre" required minLength={3} maxLength={120} defaultValue={titulo} className="h-10" />
+      <CampoForm etiqueta="Nombre de la plantilla" htmlFor={`${prefijo}-nombre`}>
+        <Input id={`${prefijo}-nombre`} name="nombre" required minLength={3} maxLength={120} defaultValue={titulo} className="h-10" />
       </CampoForm>
-      <CampoForm etiqueta="Descripción (opcional)" htmlFor="pl-desc" ayuda="Para qué sirve o a qué público va dirigida (hasta 300 caracteres)">
-        <Textarea id="pl-desc" name="descripcion" rows={2} maxLength={300} />
+      <CampoForm etiqueta="Descripción (opcional)" htmlFor={`${prefijo}-desc`} ayuda="Para qué sirve o a qué público va dirigida (hasta 300 caracteres)">
+        <Textarea id={`${prefijo}-desc`} name="descripcion" rows={2} maxLength={300} />
       </CampoForm>
     </DialogoFormulario>
   );

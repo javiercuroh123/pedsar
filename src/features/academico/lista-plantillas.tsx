@@ -27,7 +27,11 @@ export function ListaPlantillas({
       <EstadoVacio
         icono={LayoutTemplateIcon}
         titulo="Aún no hay plantillas"
-        descripcion="Abre «Temario y contenidos», elige un curso con módulos y pulsa «Guardar como plantilla» para reutilizar su estructura."
+        descripcion={
+          esAdmin
+            ? "Abre «Cursos», elige un curso con módulos y pulsa «Guardar como plantilla» para reutilizar su estructura."
+            : "Abre «Temario y contenidos», elige un curso con módulos y pulsa «Guardar como plantilla» para reutilizar su estructura."
+        }
       />
     );
   return (

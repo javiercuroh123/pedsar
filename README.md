@@ -85,17 +85,26 @@ src/
 
 Todas las pantallas del prototipo están implementadas y conectadas a Supabase:
 
-- **Sitio público:** inicio, catálogo con filtros instantáneos, detalle de curso, inscripción
+- **Sitio público:** inicio (con cursos destacados, más populares y testimonios), catálogo de
+  33 cursos virtuales con filtros instantáneos, detalle de curso con temario público, inscripción
   en 3 pasos con cupones, verificación de certificados, nosotros, contacto y privacidad.
-- **Estudiante:** panel, mis cursos, aula virtual (video/PDF/enlace y progreso), evaluaciones
-  con temporizador y calificación en el servidor, pagos/reembolsos, certificados en PDF con QR de
-  verificación, mensajes con el instructor y reseña del curso completado.
-- **Instructor:** panel, contenidos (subida directa a Storage), sesiones, asistencia,
-  constructor de evaluaciones, notas con reporte del curso en Excel y PDF (HU-42) y bandeja de mensajes.
-- **Administrador:** dashboard (con los cursos mejor evaluados), cursos, categorías, inscripciones y pagos,
-  reembolsos, cupones, certificados (emisión masiva), usuarios y roles, reportes de usuarios,
-  inscripciones e ingresos en Excel y PDF (RF-10), moderación de reseñas y auditoría.
-- **Cuenta:** perfil con foto, contraseña, exportación de datos (JSON) y notificaciones.
+- **Estudiante:** panel personalizado con recomendaciones, mis cursos, aula virtual (video con
+  conteo de visualización y notas por minuto, PDF con modo sin conexión y enlaces), foros y
+  comentarios por lección, evaluaciones con temporizador y calificación en el servidor, logros y
+  ranking semanal, encuestas de satisfacción, pagos/reembolsos, certificados en PDF con QR y
+  compartir en redes, y mensajes con el instructor.
+- **Instructor:** panel, contenidos por módulos (subida validada hasta 50 MB a Storage), plantillas,
+  sesiones en vivo y asíncronas, asistencia con faltas justificadas, constructor de evaluaciones y
+  banco de preguntas importable desde Excel, notas con reporte del curso en Excel y PDF (HU-40) y
+  bandeja unificada de mensajes.
+- **Administrador:** dashboard (con ocupación y cursos mejor evaluados), cursos (publicación
+  programada, duplicación y plantillas), categorías y subcategorías, inscripciones y pagos,
+  reembolsos, cupones, certificados (emisión automática/manual y exportación masiva en ZIP y Excel),
+  encuestas, usuarios y roles (incluidos roles temporales), reportes en Excel y PDF (RF-10),
+  moderación de reseñas y auditoría exportable en CSV.
+- **Cuenta y PWA:** verificación de correo por código de 6 dígitos, login con Google, perfil con
+  foto, contraseña, exportación de datos personales (JSON por descarga o correo), notificaciones
+  in-app/correo/push (VAPID) y aplicación web progresiva instalable.
 - Modo claro/oscuro, alto contraste y tamaño de fuente ajustable (RNF-08).
 
 **Pagos por Yape y Plin (HU-12, RF-09):** al inscribirse se crea la inscripción PENDIENTE, que
@@ -126,15 +135,16 @@ horas, instructor y nota. El PDF (A4, con QR a `/verificar`) se genera al vuelo 
 `/certificados/[codigo]/pdf` con pdf-lib y uqr; la verificación pública muestra la nota solo en
 los certificados de aprobación.
 
-**Reportes (RF-10, HU-42):** el administrador exporta usuarios, inscripciones e ingresos por
+**Reportes (RF-10, HU-40):** el administrador exporta usuarios, inscripciones e ingresos por
 curso, método de pago y mes; el instructor, el reporte de su curso (estudiantes con contacto,
 calificaciones y asistencia por sesión), ambos en Excel (`write-excel-file`, `src/lib/excel.ts`)
 y PDF (`pdf-lib`, `src/lib/pdf/reporte.ts`).
 
-**Correos (HU-21):** al inscribirse (cómo pagar y plazo), al observar, confirmar (con el comprobante) o
-rechazar un pago y al emitir un certificado. Se envían con Resend después de responder
-(`after`), sin demorar la acción; sin `RESEND_API_KEY` solo se muestran en la consola del
-servidor. Para producción hay que verificar el dominio de `EMAIL_FROM` en Resend.
+**Correos y recordatorios (HU-21, HU-39):** al inscribirse (cómo pagar y plazo), al observar, confirmar (con el comprobante) o
+rechazar un pago, al publicar una nueva evaluación y al emitir un certificado, además de recordatorios
+automáticos por `pg_cron` 1 h antes de cada sesión virtual en vivo y 24 h antes del cierre de evaluaciones.
+Se envían con Resend después de responder (`after`), sin demorar la acción; sin `RESEND_API_KEY` solo se
+muestran en la consola del servidor. Para producción hay que verificar el dominio de `EMAIL_FROM` en Resend.
 
 **Mensajería (HU-19):** conversación privada entre el estudiante y el instructor, una por curso.
 El estudiante escribe desde «Mensajes» o con «Escribir al instructor» en el aula, solo en cursos
@@ -153,8 +163,8 @@ promedio y la cantidad. El administrador oculta o muestra reseñas en «Reseñas
 publican ni cuentan en el promedio, y su autor las sigue viendo con la marca «Oculta por
 moderación».
 
-Pendiente: emisión de boletas y facturas electrónicas SUNAT (HU-31) y recordatorios programados
-de sesiones y evaluaciones.
+Mejora futura prevista fuera del alcance actual (sección 4.2.3 y Cap. VIII): emisión automática de
+boletas y facturas electrónicas XML/PDF ante la SUNAT y pasarela con tarjetas.
 Varias funciones (pagos, evaluaciones, notificaciones, auditoría) requieren `SUPABASE_SECRET_KEY`.
 
 ## Pruebas (Definición de Terminado)
