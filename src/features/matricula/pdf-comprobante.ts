@@ -8,9 +8,7 @@ export interface DatosPdfComprobante {
   serie: string;
   numero: string;
   fechaEmision: string;
-  /** Comprobante SUNAT que pidió el cliente (se emite por separado). */
-  tipoSolicitado: "BOLETA" | "FACTURA";
-  cliente: { nombre: string; documento: string | null; ruc: string | null; razonSocial: string | null };
+  cliente: { nombre: string; documento: string | null };
   concepto: string;
   subtotal: number;
   descuento: number;
@@ -22,7 +20,7 @@ export interface DatosPdfComprobante {
 
 const [ANCHO, ALTO] = [595.28, 841.89];
 const MARGEN = 48;
-const NOTA = "Documento interno de PEDSAR. La boleta o factura electrónica SUNAT se emite por separado.";
+const NOTA = "Comprobante interno de pago emitido por PEDSAR. No reemplaza comprobantes electrónicos SUNAT.";
 
 /**
  * HU-12 · HU-30 · Comprobante interno de pago en PDF (A4 vertical). Lo genera la ruta
@@ -69,16 +67,12 @@ export async function generarPdfComprobante(d: DatosPdfComprobante): Promise<Uin
   y -= 14;
   pagina.drawLine({ start: { x: MARGEN, y }, end: { x: ANCHO - MARGEN, y }, thickness: 0.8, color: COLOR.borde });
   y -= 22;
-  texto("CLIENTE", MARGEN, y, 9, negrita, COLOR.cian);
+  texto("ESTUDIANTE", MARGEN, y, 9, negrita, COLOR.cian);
   y -= 18;
-  const filasCliente: [string, string][] = d.cliente.ruc
-    ? [
-        ["Razón social", d.cliente.razonSocial ?? "—"],
-        ["RUC del cliente", d.cliente.ruc],
-        ["Estudiante", d.cliente.nombre],
-      ]
-    : [["Nombre", d.cliente.nombre], ...(d.cliente.documento ? [["Documento", d.cliente.documento] as [string, string]] : [])];
-  filasCliente.push(["Comprobante SUNAT solicitado", `${d.tipoSolicitado === "FACTURA" ? "Factura" : "Boleta"} electrónica (se emite por separado)`]);
+  const filasCliente: [string, string][] = [
+    ["Nombre", d.cliente.nombre],
+    ...(d.cliente.documento ? ([["Documento", d.cliente.documento]] as [string, string][]) : []),
+  ];
   for (const [etiqueta, valor] of filasCliente) {
     texto(etiqueta, MARGEN, y, 10, normal, COLOR.suave);
     texto(valor, MARGEN + 170, y, 10, negrita, COLOR.grafito);

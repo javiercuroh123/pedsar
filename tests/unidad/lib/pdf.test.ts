@@ -102,8 +102,7 @@ describe("comprobante de pago interno (HU-12 · HU-30)", () => {
     serie: "CP01",
     numero: "000123",
     fechaEmision: "2026-10-02",
-    tipoSolicitado: "FACTURA" as const,
-    cliente: { nombre: "Ana Quispe", documento: "71234567", ruc: "20123456789", razonSocial: "ACME SAC" },
+    cliente: { nombre: "Ana Quispe", documento: "71234567" },
     concepto: "Excel empresarial con tablas dinámicas",
     subtotal: 180,
     descuento: 36,
@@ -112,23 +111,23 @@ describe("comprobante de pago interno (HU-12 · HU-30)", () => {
     referencia: "00123456",
   };
 
-  it("muestra la empresa, el cliente con su RUC, los importes, el pago y la nota de que el comprobante SUNAT va aparte", async () => {
+  it("muestra la empresa, el estudiante, los importes, el pago y la nota de documento interno", async () => {
     const { texto, tamanos } = await leerPdf(await generarPdfComprobante(datos));
     const plano = texto.replace(/\s+/g, " ");
     expect(tamanos[0].width).toBeLessThan(tamanos[0].height);
-    for (const esperado of ["CP01-000123", "20605615521", "ACME SAC", "20123456789", "Ana Quispe", "Excel empresarial con tablas dinámicas", "S/ 180.00", "S/ 36.00", "S/ 144.00", "Yape", "00123456"]) {
+    for (const esperado of ["CP01-000123", "20605615521", "Ana Quispe", "71234567", "Excel empresarial con tablas dinámicas", "S/ 180.00", "S/ 36.00", "S/ 144.00", "Yape", "00123456"]) {
       expect(plano).toContain(esperado);
     }
-    expect(plano).toContain("La boleta o factura electrónica SUNAT se emite por separado");
+    expect(plano).toContain("No reemplaza comprobantes electrónicos SUNAT");
   });
 
-  it("sin factura muestra el nombre y documento del cliente, y omite el descuento y la referencia que no hay", async () => {
+  it("muestra solo el nombre si no hay documento y omite el descuento y la referencia cuando no aplican", async () => {
     const { texto } = await leerPdf(
-      await generarPdfComprobante({ ...datos, tipoSolicitado: "BOLETA", cliente: { nombre: "Beto Ramos", documento: null, ruc: null, razonSocial: null }, descuento: 0, subtotal: 144, pago: "Yape", referencia: null }),
+      await generarPdfComprobante({ ...datos, cliente: { nombre: "Beto Ramos", documento: null }, descuento: 0, subtotal: 144, pago: "Yape", referencia: null }),
     );
     const plano = texto.replace(/\s+/g, " ");
     expect(plano).toContain("Beto Ramos");
-    expect(plano).not.toContain("RUC del cliente");
+    expect(plano).not.toContain("Documento");
     expect(plano).not.toContain("Descuento");
     expect(plano).not.toContain("Referencia");
   });

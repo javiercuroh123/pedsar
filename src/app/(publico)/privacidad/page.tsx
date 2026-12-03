@@ -16,7 +16,7 @@ const SECCIONES = [
     id: "datos",
     t: "2. Datos que recopilamos",
     p: [
-      "Datos de identificación y contacto (nombres, apellidos, DNI, correo y celular), datos académicos (inscripciones, asistencia, calificaciones y certificados) y datos de facturación.",
+      "Datos de identificación y contacto (nombres, apellidos, DNI, correo y celular) y datos académicos y de matrícula (inscripciones, pagos, asistencia, calificaciones y certificados).",
       "Los pagos se registran mediante el número de operación y la constancia de transferencia en Yape o Plin; la plataforma no solicita ni almacena claves ni datos de tarjetas bancarias.",
     ],
   },
@@ -24,7 +24,7 @@ const SECCIONES = [
     id: "finalidad",
     t: "3. Finalidad",
     p: [
-      "Gestionar tu cuenta, tus inscripciones y pagos, emitir comprobantes electrónicos y certificados, enviarte recordatorios de sesiones y evaluaciones, y mejorar nuestros servicios.",
+      "Gestionar tu cuenta, tus inscripciones y pagos, emitir comprobantes de pago y certificados, enviarte recordatorios de sesiones y evaluaciones, y mejorar nuestros servicios.",
     ],
   },
   {

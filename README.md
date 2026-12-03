@@ -121,11 +121,11 @@ cancelada no impide volver a inscribirse.
 **Comprobante de pago (HU-30):** al aprobarse un pago, un trigger de la BD emite el comprobante
 interno `CP01-000001`:
 
-- Congela el cliente (o el RUC y la razón social si pidió factura), el curso, los importes con el
-  cupón, el método (Yape o Plin) y el N.º de operación.
+- Congela el estudiante, el curso, los importes con el cupón, el método (Yape o Plin) y el N.º de
+  operación.
 - El PDF se genera al vuelo en `/comprobantes/[id]/pdf` y lo enlazan «Pagos» y el correo de
   confirmación.
-- Lleva la nota de que **no reemplaza la boleta o factura electrónica SUNAT**, que se emite aparte.
+- Lleva la nota de que **no reemplaza los comprobantes electrónicos SUNAT**.
 
 **Certificados (HU-11):** se emiten a quien rinde todas las evaluaciones con nota final ≥ 13/20 y
 asiste al 75 % de las sesiones dictadas (`src/config/academico.ts`; la función

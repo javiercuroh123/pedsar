@@ -17,7 +17,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/comprobantes/[i
   const supabase = await createClient();
   const { data: c } = await supabase
     .from("comprobantes")
-    .select("id, serie, numero, fecha_emision, tipo, cliente_nombre, cliente_documento, ruc, razon_social, concepto, subtotal, descuento, total, metodo, referencia_pasarela, pago:pagos(numero_operacion)")
+    .select("id, serie, numero, fecha_emision, cliente_nombre, cliente_documento, concepto, subtotal, descuento, total, metodo, referencia_pasarela, pago:pagos(numero_operacion)")
     .eq("id", id)
     .maybeSingle();
   if (!c) return new Response("Comprobante no encontrado", { status: 404 });
@@ -27,8 +27,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/comprobantes/[i
     serie: c.serie,
     numero: c.numero,
     fechaEmision: c.fecha_emision,
-    tipoSolicitado: c.tipo,
-    cliente: { nombre: c.cliente_nombre ?? "", documento: c.cliente_documento, ruc: c.ruc, razonSocial: c.razon_social },
+    cliente: { nombre: c.cliente_nombre ?? "", documento: c.cliente_documento },
     concepto: c.concepto ?? "",
     subtotal: Number(c.subtotal ?? c.total ?? 0),
     descuento: Number(c.descuento ?? 0),

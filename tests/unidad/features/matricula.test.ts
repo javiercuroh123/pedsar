@@ -78,8 +78,8 @@ describe("matrícula y pago atómicos", () => {
   it("crea ambos registros mediante una sola transacción y después notifica", async () => {
     conSesion("estudiante");
     responder({ cursos: curso }, { "rpc:registrar_matricula": matricula });
-    await expect(inscribirse(datos({ metodo: "PLIN", comprobante: "FACTURA", ruc: "20605615521", razonSocial: "Empresa SAC" }))).rejects.toEqual(new Redireccion("/estudiante/pagos?inscripcion=MAT-AB12CD34"));
-    expect(entorno.admin.de("rpc:registrar_matricula")[0].valores).toEqual({ p_estudiante: UUID.estudiante, p_curso: UUID.curso, p_metodo: "PLIN", p_cupon: "", p_monto: 180, p_facturacion: { tipo: "FACTURA", ruc: "20605615521", razon_social: "Empresa SAC" } });
+    await expect(inscribirse(datos({ metodo: "PLIN" }))).rejects.toEqual(new Redireccion("/estudiante/pagos?inscripcion=MAT-AB12CD34"));
+    expect(entorno.admin.de("rpc:registrar_matricula")[0].valores).toEqual({ p_estudiante: UUID.estudiante, p_curso: UUID.curso, p_metodo: "PLIN", p_cupon: "", p_monto: 180, p_facturacion: {} });
     expect(entorno.servidor.de("inscripciones", "insert")).toHaveLength(0);
     expect(entorno.admin.de("pagos", "insert")).toHaveLength(0);
     await ejecutarTareas();

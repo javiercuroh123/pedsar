@@ -48,7 +48,6 @@ export function FormularioInscripcion({ curso, perfil, cupoLibre, cupoMaximo, pa
   const [paso, setPaso] = useState(1);
   const [metodo, setMetodo] = useState<string>("YAPE");
   const sinMedios = !pagoManual;
-  const [comprobante, setComprobante] = useState<"BOLETA" | "FACTURA">("BOLETA");
   const [cupon, setCupon] = useState<{ codigo: string; porcentaje: number } | null>(null);
   const [textoCupon, setTextoCupon] = useState("");
   const [validando, iniciar] = useTransition();
@@ -247,58 +246,10 @@ export function FormularioInscripcion({ curso, perfil, cupoLibre, cupoMaximo, pa
                       Al confirmar, tu cupo queda reservado por {PLAZO_PAGO_HORAS} horas. En ese plazo registra el{" "}
                       <b className="text-foreground">N.º de operación</b> en «Pagos» y validaremos tu matrícula.
                     </p>
+                    <p>Al confirmarse tu pago recibirás automáticamente tu comprobante de pago en PDF.</p>
                   </>
                 )}
               </div>
-            </fieldset>
-
-            <fieldset className="rounded-2xl border bg-card p-6 shadow-xs">
-              <legend className="sr-only">Comprobante</legend>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">Comprobante</h2>
-                <div className="inline-flex rounded-lg bg-muted p-1" role="radiogroup" aria-label="Tipo de comprobante">
-                  {(["BOLETA", "FACTURA"] as const).map((t) => (
-                    <label
-                      key={t}
-                      className={cn(
-                        "cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-                        comprobante === t ? "bg-background shadow-sm" : "text-muted-foreground",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="comprobante"
-                        value={t}
-                        checked={comprobante === t}
-                        onChange={() => setComprobante(t)}
-                        className="sr-only"
-                      />
-                      {t === "BOLETA" ? "Boleta" : "Factura"}
-                    </label>
-                  ))}
-                </div>
-              </div>
-              {comprobante === "BOLETA" ? (
-                <p className="mt-3 text-sm text-muted-foreground">
-                  Al confirmarse tu pago recibirás un comprobante de pago en PDF. PEDSAR te enviará aparte la boleta electrónica a tu nombre.
-                </p>
-              ) : (
-                <>
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="ruc">RUC</Label>
-                      <Input id="ruc" name="ruc" required inputMode="numeric" pattern="(10|20)[0-9]{9}" maxLength={11} placeholder="20XXXXXXXXX" className="h-10 font-mono" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="razonSocial">Razón social</Label>
-                      <Input id="razonSocial" name="razonSocial" required placeholder="Empresa S.A.C." className="h-10" />
-                    </div>
-                  </div>
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    Al confirmarse tu pago recibirás un comprobante de pago en PDF. PEDSAR emitirá la factura electrónica con estos datos y te la enviará aparte.
-                  </p>
-                </>
-              )}
             </fieldset>
 
             <div className="flex items-center justify-between">

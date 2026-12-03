@@ -26,9 +26,6 @@ const inscripcionSchema = z.object({
   cupon: z.string().trim().toUpperCase().optional(),
   telefono: celularOpcional,
   documento: z.string().trim().max(12).optional(),
-  comprobante: z.enum(["BOLETA", "FACTURA"]).default("BOLETA"),
-  ruc: z.string().trim().max(11).optional(),
-  razonSocial: z.string().trim().max(160).optional(),
 });
 
 export interface ResultadoCupon {
@@ -122,11 +119,9 @@ export async function inscribirse(formData: FormData) {
   const monto = Math.round(Number(curso.precio) * (1 - (cupon?.porcentaje ?? 0) / 100) * 100) / 100;
 
   // Los pagos solo los escribe el servidor (sin política de inserción para estudiantes).
-  const datosFacturacion =
-    datos.comprobante === "FACTURA" ? { tipo: "FACTURA", ruc: datos.ruc ?? null, razon_social: datos.razonSocial ?? null } : { tipo: "BOLETA" };
   const { data: matricula, error } = await createAdminClient()
     .rpc("registrar_matricula", { p_estudiante: estudiante.id, p_curso: datos.cursoId, p_metodo: datos.metodo,
-      p_cupon: datos.cupon || "", p_monto: monto, p_facturacion: datosFacturacion })
+      p_cupon: datos.cupon || "", p_monto: monto, p_facturacion: {} })
     .single();
   if (error || !matricula) {
     const mensaje = error?.code === "23505" ? "Ya estás inscrito en este curso"
@@ -142,8 +137,6 @@ export async function inscribirse(formData: FormData) {
     metodo: datos.metodo,
     monto,
     cupon: cupon ? datos.cupon : null,
-    comprobante: datos.comprobante,
-    ...(datos.comprobante === "FACTURA" ? { ruc: datos.ruc, razon_social: datos.razonSocial } : {}),
   });
 
   // Cupón del 100 % (beca): no hay nada que cobrar, se confirma de inmediato.
